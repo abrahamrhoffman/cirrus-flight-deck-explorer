@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flight deck explorer</title>
+<meta name="claude:search" content="Interactive 3D SR22T G7 flight deck: front and back seats, working displays, autopilot, switches, breakers, guided procedures and emergency autoland.">
+<meta name="description" content="An interactive SR22T G7 flight deck, front and back seats, with working displays, switches, autopilot and guided procedures.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17251f">
+<style>/*FONTS*/
+/*CSS*/</style>
+</head>
+<body>
+<div id="load">
+  <!--HERO-->
+  <div class="intro">
+    <h1>Flight Deck Explorer</h1>
+    <div class="seam" role="progressbar" aria-label="Loading"><i></i></div>
+    <p>Bringing in the airplane</p>
+  </div>
+</div>
+
+<canvas id="gl" tabindex="0" aria-label="Cockpit in 3D. Drag to look around. Every control is also listed under Cabin and in the cards."></canvas>
+
+<header id="top">
+  <button id="back" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 8 12l6.5 7"/></svg><span>Left seat</span></button>
+  <p id="where" aria-live="polite">Left seat</p>
+  <button id="info" type="button" aria-label="About this page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.6 1.200-1.600 2.300"/><circle cx="12" cy="18" r=".7"/></svg></button>
+</header>
+
+<div id="toast" role="status" hidden></div>
+<div id="ring" aria-hidden="true" hidden></div>
+<div id="tip" aria-hidden="true" hidden></div>
+
+<div id="pad" hidden>
+  <label class="pow"><span>Power</span><input id="pow" type="range" min="0" max="1" step="0.01" aria-label="Power lever"></label>
+  <output></output>
+  <div id="thumb" aria-label="Thumb stick"><i></i></div>
+</div>
+
+<div id="cards">
+  <section id="inspect" aria-label="Selected control" hidden></section>
+  <section id="guide" aria-label="Guide" hidden></section>
+</div>
+
+<nav id="dock" aria-label="Main">
+  <button type="button" data-s="cabin" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3.500c-1.200 3-1 6.500.3 10H16c1.300 0 2 .8 2 2v1.500H8.200C7 17 6.200 16.300 6 15.200L4.500 6"/><path d="M9 17v3.500M16 17v3.500"/></svg>Cabin</button>
+  <button type="button" data-s="guides" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.500 6 1.700 1.700L8.300 4.500M3.500 12.500l1.700 1.700 3.100-3.200M3.500 19l1.700 1.700 3.100-3.200M12 6.500h8.500M12 13h8.500M12 19.500h8.500"/></svg>Guides</button>
+  <button type="button" data-s="flight" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v16M12 8.500 2.500 11v2l9.500-.8 9.500.8v-2L12 8.500M8.500 20.500 12 18.800l3.500 1.700"/></svg>Flight</button>
+  <button type="button" data-s="light" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.600M12 18.900v2.600M2.500 12h2.600M18.900 12h2.600M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></svg>Light</button>
+  <button type="button" data-s="stills"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3.500-3.500L21 17"/><circle cx="16" cy="8.700" r="1.300"/></svg>Stills</button>
+</nav>
+
+<aside id="sheet" aria-labelledby="sheet-t" hidden>
+  <div class="bar"><h2 id="sheet-t"></h2><button class="x" type="button" aria-label="Close">×</button></div>
+  <div class="body"></div>
+</aside>
+
+<div id="stills" role="dialog" aria-label="Rendered stills" hidden>
+  <button class="x" type="button" aria-label="Close the stills">×</button>
+  <div id="strip" tabindex="0"></div>
+</div>
+
+<template id="planimg"><!--PLAN--></template>
+<template id="about">
+  <p>A working model of an SR22T G7-series flight deck, front and back seats. Every switch, knob, lever, breaker and touch screen is live: they feed one simulation of the electrical system, engine, fuel, ice protection, autopilot and flight.</p>
+  <h3>How to use it</h3>
+  <ul>
+    <li>Drag to look around. Pinch or scroll to zoom.</li>
+    <li>Tap a control to work it. Drag knobs, levers and the stick.</li>
+    <li>Tap a display or a panel to go closer. The arrow at the top left takes you back to your seat.</li>
+    <li>Guides walk through real procedures and can do any step for you.</li>
+  </ul>
+  <div data-sound></div>
+  <h3>What is real</h3>
+  <p>Control positions, labels, limits and behaviour follow the published SR22T G7 Pilot's Information Manual and Operating Handbook, with G7+ additions such as emergency autoland. Shapes, colours and screen graphics are original work, not copies of the manufacturers' designs. Engine and handling numbers between the published limits are tuned by feel. The countryside, airports and frequencies are made up.</p>
+  <p><strong>Not for flight training, planning or navigation.</strong></p>
+  <h3>How it was made</h3>
+  <p>The cabin is built by Python scripts in Blender. Cycles rendered the stills and computed the soft light stored in the live model. The displays are drawn as you watch. Source code and references are in the <a href="https://github.com/abrahamrhoffman/cirrus-flight-deck-explorer" target="_blank" rel="noopener">project repository</a>.</p>
+  <p class="small">Cirrus, SR22T and Perspective Touch+ are trademarks of Cirrus Design Corporation. Built with three.js and the B612 typeface.</p>
+</template>
+
+<script type="application/octet-stream" id="probe"><!--PROBE--></script>
+<!--MODEL-->
+<script>/*APP*/</script>
+<!--STILLS-->
+</body>
+</html>

@@ -94,6 +94,7 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 #sheet p{font-size:15px;color:var(--dim);margin:0 0 10px;max-width:62ch}
 #sheet .body ul:not(.list){padding-left:20px;color:var(--dim);font-size:15px}
 #sheet .small{font-size:13px}
+#sheet .after{margin-top:12px;font-size:14px}
 #sheet strong{color:var(--oat)}
 .list{list-style:none;padding:0;margin:0}
 .list button{display:block;width:100%;text-align:left;min-height:48px;padding:9px 2px;border:0;border-bottom:1px solid var(--moss);background:none}
@@ -103,11 +104,11 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 .slide{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:15px;margin-bottom:2px}
 .slide output{color:var(--brass);font-variant-numeric:tabular-nums}
 .slide input{grid-column:1/-1}
-.cabin{display:grid;grid-template-columns:minmax(150px,44%) 1fr;gap:16px;align-items:start}
+.cabin{display:grid;grid-template-columns:minmax(150px,min(44%,270px)) 1fr;gap:16px;align-items:start}
 .plan{position:sticky;top:44px;aspect-ratio:1.5/3.3;border-radius:8px;overflow:hidden;background:var(--deep)}
 .plan img{width:100%;height:100%;object-fit:fill;display:block}
 .pin{position:absolute;transform:translate(-50%,-50%);width:46%;height:22%;border:0;background:none;padding:0;display:grid;place-items:center}
-.pin span{background:rgba(15,24,21,.88);padding:6px 8px;border-radius:5px;font-size:12.5px;font-weight:700;line-height:1.15;max-width:5.2em}
+.pin span{background:rgba(15,24,21,.88);padding:6px 7px;border-radius:5px;font-size:12.5px;font-weight:700;line-height:1.15;max-width:4.6em}
 .pin[aria-current] span{background:var(--oat);color:#16211c}
 .stops h3:first-child{margin-top:0!important}
 .stops .list b{font-weight:400;font-size:15px}
@@ -125,26 +126,46 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 /* stills */
 #stills{position:fixed;inset:0;z-index:20;background:var(--deep)}
 #stills .x{position:absolute;right:16px;top:calc(12px + env(safe-area-inset-top));margin:0;z-index:2;background:var(--spruce);color:var(--oat)}
-#strip{height:100%;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
-#strip figure{flex:0 0 100%;scroll-snap-align:center;height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:64px 0 calc(28px + env(safe-area-inset-bottom))}
+#stills .turn{position:absolute;z-index:2;top:50%;margin-top:-28px;width:48px;height:56px;border:0;border-radius:8px;background:var(--spruce);font-size:28px}
+#stills .prev{left:12px}
+#stills .next{right:12px}
+@media (pointer:coarse){#stills .turn{display:none}}
+#strip{height:100%;display:flex;gap:14px;padding:0 4%;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
+#strip figure{flex:0 0 min(100%,1500px);scroll-snap-align:center;height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:64px 0 calc(28px + env(safe-area-inset-bottom))}
 #strip picture{display:contents}
 #strip img{max-width:100%;max-height:calc(100% - 90px);width:auto;height:auto;margin:0 auto;display:block;min-height:0;object-fit:contain}
-#strip figcaption{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 18px;max-width:980px;margin:0 auto;width:100%;font-size:15px}
+#strip figcaption{display:flex;align-items:center;justify-content:center;gap:18px;padding:0 14px;margin:0 auto;font-size:15px}
+#strip .btn{flex:none;white-space:nowrap}
 
-@media (min-width:860px){
-  :root{--dock:0px}
-  #dock{right:auto;top:0;width:76px;grid-template-columns:1fr;grid-auto-rows:76px;align-content:start;padding:14px 0}
+@media (min-width:600px) and (max-width:859px) and (min-height:560px){#cards{left:50%;right:auto;width:600px;max-width:92vw;transform:translateX(-50%)}}
+/* side rail: desktops, and phones held sideways */
+@media (min-width:860px),(orientation:landscape) and (max-height:559px){
+  :root{--dock:0px;--rail:76px}
+  #dock{right:auto;top:0;width:calc(var(--rail) + env(safe-area-inset-left));padding:14px 0 14px env(safe-area-inset-left);grid-template-columns:1fr;grid-auto-rows:76px;align-content:start}
   #dock::before{left:auto;right:4px;top:0;bottom:0;width:1.5px;height:auto;background:repeating-linear-gradient(180deg,var(--oat) 0 9px,transparent 9px 15px)}
   #dock button{height:76px}
-  #top{left:76px;padding:12px}
+  #top{left:var(--rail);padding:12px 12px 0 calc(12px + env(safe-area-inset-left))}
   #where{text-align:left;padding-left:4px}
-  #cards{left:92px;right:auto;bottom:16px;width:388px}
-  #sheet{left:76px;right:auto;top:0;bottom:0;width:420px;max-height:none;border-radius:0;padding:16px 22px 28px}
+  #cards{left:calc(var(--rail) + 16px + env(safe-area-inset-left));right:auto;bottom:16px;width:388px}
+  #sheet{left:calc(var(--rail) + env(safe-area-inset-left));right:auto;top:0;bottom:0;width:420px;max-height:none;border-radius:0;padding:16px 22px 28px}
   #sheet::before{display:none}
   #sheet .bar{top:-16px}
   #toast{top:18px}
   #pad{left:auto;right:28px;bottom:24px;width:270px}
   #strip figure{padding:40px 60px}
 }
-@media (max-height:520px) and (max-width:1100px){#cards>section{padding-top:9px;padding-bottom:9px}#cards p{display:none}}
+@media (orientation:landscape) and (max-height:559px){
+  :root{--rail:62px}
+  #dock{grid-auto-rows:1fr;padding-top:4px;padding-bottom:4px;align-content:stretch}
+  #dock button{height:auto;min-height:44px;font-size:12px}
+  #top{padding-top:6px}
+  #cards{left:calc(var(--rail) + 6px + env(safe-area-inset-left));bottom:6px;width:308px;max-height:calc(100% - 62px);overflow-y:auto;overscroll-behavior:contain}
+  #cards>section{padding:9px 11px 11px;flex:none}
+  #cards p{display:none}
+  #cards .row{margin-top:7px}
+  .btn{min-height:44px;padding:0 12px;font-size:14px}
+  #sheet{width:min(400px,62vw)}
+  #strip figure{padding:8px 60px;gap:6px}
+  #strip img{max-height:calc(100% - 52px)}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#ring.lead{box-shadow:0 0 0 1.5px rgba(0,0,0,.55),0 0 0 6px rgba(239,229,208,.28)}}

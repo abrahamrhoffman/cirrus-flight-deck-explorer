@@ -4,7 +4,7 @@ import json, os, sys
 import cv2
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(ROOT, 'renders')
-STILLS = [  # file, caption, alt text, where "Stand here" goes, time of day
+STILLS = [  # file, caption, alt text, where "Stand here" goes, time of day, interior
     ('pilot', 'From the left seat, cruising at 5,500 feet', 'The whole flight deck from the left seat with green countryside ahead', 'left', 'day'),
     ('panel', 'Both displays at dusk. The right one draws the power network', 'Primary and multifunction displays at dusk', 'panel', 'dusk'),
     ('controllers', 'Touch controllers and the autopilot below them', 'Two touch controllers above the autopilot panel', 'touch', 'dusk'),
@@ -13,6 +13,7 @@ STILLS = [  # file, caption, alt text, where "Stand here" goes, time of day
     ('back', 'The view from the back', 'Looking forward between the front seats', 'backleft', 'day'),
     ('bench', 'The back seats, split 60/40', 'Three-place rear bench in brown leather with belts', 'rear', 'day'),
     ('overhead', 'Emergency autoland and the task lights', 'Red emergency autoland button on the overhead console', 'overhead', 'day'),
+    ('grey', 'From the right seat: grey cabin, obsidian leather', 'The flight deck from the right seat with grey trim, dark wood and black leather', 'right', 'day', ['grey', 'obsidian']),
     ('night', 'On final approach after dark', 'The flight deck lit by its displays and accent lights, runway lights ahead', 'left', 'night'),
 ]
 
@@ -25,5 +26,5 @@ if __name__ == '__main__':
         cv2.imwrite(web, sm, [cv2.IMWRITE_WEBP_QUALITY, 80]); total += os.path.getsize(web)
         if n != 'plan': cv2.imwrite(os.path.join(OUT, n + '.jpg'), im[..., :3], [cv2.IMWRITE_JPEG_QUALITY, 91])
         s = next((s for s in STILLS if s[0] == n), None)
-        if s: info.append(dict(file=n + '.webp', caption=s[1], alt=s[2], go=s[3], time=s[4], w=sm.shape[1], h=sm.shape[0], **({'hero': True} if n == 'pilot' else {})))
+        if s: info.append(dict(file=n + '.webp', caption=s[1], alt=s[2], go=s[3], time=s[4], w=sm.shape[1], h=sm.shape[0], **({'hero': True} if n == 'pilot' else {}), **({'trim': s[5]} if len(s) > 5 else {})))
     json.dump(info, open(os.path.join(OUT, 'stills.json'), 'w'), indent=1); print(len(info), 'stills,', total // 1024, 'KB for the page')

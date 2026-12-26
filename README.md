@@ -2,6 +2,8 @@
 
 A working SR22T G7-series flight deck in the browser, front and back seats. Every switch, knob, lever, breaker and touch screen is live and feeds one simulation of the electrical system, engine, fuel, ice protection, autopilot and flight.
 
+![The flight deck from the left seat](renders/pilot.jpg)
+
 **Open it:** download [`index.html`](index.html) and open it in a browser, or turn on GitHub Pages for this repository (Settings, Pages, deploy from `main`, root folder). It is one file with everything inside, so it also works offline.
 
 ## What you can do
@@ -12,7 +14,15 @@ A working SR22T G7-series flight deck in the browser, front and back seats. Ever
 - Follow 13 guided procedures, from cold start to landing. Any step can be done for you
 - See emergency autoland pick a runway, land, stop and shut the engine down
 - Pull the parachute, fail an alternator, lose a display, fly by hand
-- Change to dusk or night and dim every light
+- Change to dusk or night, dim every light, and switch cabin and seat colours, including the options named in the Cirrus configurator
+
+| | |
+| --- | --- |
+| ![Displays at dusk](renders/panel.jpg) | ![Back seats](renders/bench.jpg) |
+| ![Looking forward from the back](renders/back.jpg) | ![Grey cabin with obsidian leather](renders/grey.jpg) |
+| ![Touch controllers and autopilot](renders/controllers.jpg) | ![Emergency autoland button](renders/overhead.jpg) |
+
+More pictures are in [`renders/`](renders).
 
 ## What it is based on
 
@@ -34,14 +44,14 @@ The countryside, airports, waypoints and frequencies are made up. Engine and han
 | `1` to `4` | Left, right, back left, back right seat |
 | Space, `Esc` | Pause, go back |
 
-Links can open a place directly: `index.html#breakers`, `#guide-start`, `#backleft&night`, `#final&dusk`.
+Links can open a place directly: `index.html#breakers`, `#guide-start`, `#backleft&night`, `#final&dusk`, `#backright&grey&obsidian`.
 
 ## Folders
 
 | Path | Contents |
 | --- | --- |
 | `blender/` | Python scripts that model the cabin, bake its light and render the stills. No imported meshes |
-| `model/` | The exported cockpit (GLB) and its reflection map |
+| `model/` | `flight-deck.blend` to open in Blender 5, the exported cockpit (GLB) and its reflection map |
 | `renders/` | Cycles stills |
 | `web/src/` | Simulation, displays, controls, camera, scenery and page code |
 | `tests/` | Simulation and procedure tests, plus browser tests |
@@ -56,12 +66,16 @@ npm run build        # writes index.html
 npm run test:page    # drives the page in Chrome (set CHROME_BIN if it is not found)
 ```
 
-To rebuild the model you need Python 3.13 with `bpy numpy scipy opencv-python-headless pillow`:
+To rebuild the model and the pictures you need Python 3.13 with `bpy numpy scipy opencv-python-headless pillow`:
 
 ```sh
-python blender/export.py 96 --probe                 # model/flight-deck.glb, about 15 minutes on two cores
-node web/tools/dump.mjs data                        # displays and scenery for the stills
-python blender/stills.py data renders/full all 1 96
+python blender/export.py 96 --probe                    # model/flight-deck.glb with baked light, about 20 minutes on two cores
+npm run build
+node web/tools/dump.mjs data                           # displays, scenery and switch positions for the pictures
+python blender/stills.py data renders/full all 1 96    # Cycles renders, about 6 minutes each
+python blender/finish.py renders/full                  # renders/*.jpg, plus smaller copies for the page
+npm run build
+python blender/stills.py data model/flight-deck.blend  # the lit scene with every camera, to open in Blender
 ```
 
 ## Licence

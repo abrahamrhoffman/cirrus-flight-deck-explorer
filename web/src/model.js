@@ -10,7 +10,7 @@ export async function gunzip(bytes) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 
-function decode(raw) {
+export function decode(raw) {
   const len = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + len))); let at = 4 + len; const S = {};
   for (const [k, n] of head.streams) { S[k] = { b: raw.subarray(at, at + n), p: 0 }; at += n; }
   head.imgs = head.images.map(([mime, n]) => { const d = raw.subarray(at, at + n); at += n; return new Blob([d], { type: mime }); });

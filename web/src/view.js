@@ -11,7 +11,7 @@ export class View {
   solve(id) {
     const { W, H, free: f } = this, tall = W / H < 0.85, s = SEATS[id], z = ZONES[id];
     if (s || z.eye) { const o = s || z, p = V((tall && o.back) || o.eye), a = this.angles(p, V((tall && o.tall) || o.look)); return { p, ...a, fov: tall ? clamp((2 * Math.atan(Math.tan(24 * D) / (f.w / f.h))) / D, 50, 86) : o.fov || 60 }; }
-    const v = tall && z.narrow ? { ...z, ...z.narrow } : z, c = new Vector3(), n = new Vector3(0, 0, 1); if (v.at) { const o = this.nodes[v.at], h = o.userData.home; c.set(v.off[0], v.off[1], 0).applyQuaternion(h.q).add(h.p); n.applyQuaternion(h.q); if (n.y > 0.9) n.y = 0.9; } else { c.fromArray(v.p); n.fromArray(v.dir); } n.normalize();
+    const v = f.w < 620 && z.narrow ? { ...z, ...z.narrow } : z, c = new Vector3(), n = new Vector3(0, 0, 1); if (v.at) { const o = this.nodes[v.at], h = o.userData.home; c.set(v.off[0], v.off[1], 0).applyQuaternion(h.q).add(h.p); n.applyQuaternion(h.q); if (n.y > 0.9) n.y = 0.9; } else { c.fromArray(v.p); n.fromArray(v.dir); } n.normalize();
     const need = Math.max(v.box[0] / (0.93 * f.w), v.box[1] / (0.93 * f.h)) * (H / 2); let fov = 36 * D, d = need / Math.tan(fov / 2); if (d > v.max) { d = v.max; fov = 2 * Math.atan(need / d); } if (d < 0.16) { d = 0.16; fov = 2 * Math.atan(need / d); }
     const p = c.clone().addScaledVector(n, d); return { p, ...this.angles(p, c), fov: clamp(fov / D, 14, 78) };
   }

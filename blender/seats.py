@@ -159,11 +159,11 @@ def rear(sc):
         sc.move(nm, hinge, [(a, conv(b)) for a, b in parts], sharp=180, kind='fold')
         # release loop
         sc.add('belts', 'red', ribbon(spline([(X + (.18 if nm[-1] == 'l' else .12), REAR_Y - .455, .820), (X + (.18 if nm[-1] == 'l' else .12), REAR_Y - .470, .845), (X + (.18 if nm[-1] == 'l' else .12), REAR_Y - .485, .820)], 6), (1, 0, 0), .018, .0016), 60) if False else None
-    # 3-point belts and buckles
-    for x, s in ((-.405, -1), (-.085, 1), (.315, 1)):
-        o = -s; a = np.array([x + s * .165, REAR_Y - .420, Z + .470]); hip = np.array([x + o * .165, REAR_Y - .080, Z + .010]); m1 = np.array([x + s * .100, REAR_Y - .260, Z + .400]); m2 = np.array([x + s * .02, REAR_Y - .130, Z + .220]); 
+    # 3-point belts and buckles: seat centre, side of the shoulder strap, then x of guide, chest, ribs, buckle and lap belt points
+    for x, s, ax, cx, rx, hx, lx in ((-.405, -1, -.470, -.448, -.398, -.272, (-.520, -.478, -.392)), (-.085, 1, .080, .015, -.065, -.220, (.100, .035, -.085)), (.315, 1, .480, .415, .335, .150, (.500, .435, .315))):
+        a = np.array([ax, REAR_Y - .420, Z + .470]); hip = np.array([hx, REAR_Y - .080, Z + .010]); m1 = np.array([cx, REAR_Y - .260, Z + .400]); m2 = np.array([rx, REAR_Y - .130, Z + .220])
         sc.add('belts', 'web', ribbon(resample(spline([a + [0, -.03, .02], a, m1, m2, hip + [0, .012, .035]], 9), .013, False), (1, 0, .15 * s), .046, .0022), 60)
-        sc.add('belts', 'web', ribbon(resample(spline([(x + s * .185, REAR_Y - .165, Z - .010), (x + s * .12, REAR_Y - .050, Z + .020), (x, REAR_Y + .000, Z + .026), hip + [0, .030, .020]], 9), .013, False), (0, .8, -.4), .046, .0022), 60)
+        sc.add('belts', 'web', ribbon(resample(spline([(lx[0], REAR_Y - .165, Z - .010), (lx[1], REAR_Y - .050, Z + .020), (lx[2], REAR_Y + .000, Z + .026), hip + [0, .030, .020]], 9), .013, False), (0, .8, -.4), .046, .0022), 60)
         gd = a + [0, -.004, .012]; sc.add('belts', 'black', box(.066, .016, .020, .006, 3).move(*gd), 40)
         if abs(x) > .2: sc.add('belts', 'web', ribbon(resample(spline([gd, gd + [s * .05, -.045, .0], gd + [s * .085, -.09, -.05]], 6), .013, False), (1, .4, 0), .046, .0022), 60)
         else: sc.add('belts', 'web', ribbon(resample(spline([gd, gd + [0, -.07, .02], gd + [0, -.20, -.13], gd + [0, -.24, -.45]], 6), .013, False), (1, 0, 0), .046, .0022), 60)

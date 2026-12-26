@@ -283,8 +283,5 @@ def compass(sc):
     y = -.262; z = float(cabin.ZR(y)) - .052; f = Frame((0, y, z), (1, 0, 0), (0, 0, 1))
     sc.add('compass', 'black', join([box(.060, .046, .040, .010, 4), box(.020, .048, .020, .004).move(0, .038, .004)]).at(f), 40)
     sc.add('compass', 'ivory', revolve([(.0165, -.0085), (.0165, .0085)], 40).rot('X', 90).at(f, 0, .001, .0105), 60)
-    for i in range(24):
-        a = i * PI / 12; q = Frame(f.pt(.01655 * math.sin(a), .001, .0105 + .01655 * math.cos(a)), f.r * math.cos(a) - f.n * math.sin(a), f.u)
-        if math.cos(a) > .1: sc.labels.rect(q, 0, .0045, .0005, .0040, 'k', lift=.0002)
-        if math.cos(a) > .1 and i % 2 == 0: sc.labels.add(q, 0, -.0022, ['N', '3', '6', 'E', '12', '15', 'S', '21', '24', 'W', '30', '33'][(12 - i // 2) % 12], .0036, 'k', lift=.0002)
+    # the card itself turns with the heading, so the page and the stills draw it
     sc.add('compass', 'black2', bezel(rrect(.048, .030, .006), rrect(.040, .022, .005), .0025, .0008, -.004).at(f, 0, .001, .0225), 40)

@@ -1,0 +1,97 @@
+[
+ {
+  "file": "pilot.webp",
+  "caption": "From the left seat, cruising at 5,500 feet",
+  "alt": "The whole flight deck from the left seat with green countryside ahead",
+  "go": "left",
+  "time": "day",
+  "w": 1360,
+  "h": 850,
+  "hero": true
+ },
+ {
+  "file": "panel.webp",
+  "caption": "Both displays at dusk. The right one draws the power network",
+  "alt": "Primary and multifunction displays at dusk",
+  "go": "panel",
+  "time": "dusk",
+  "w": 1360,
+  "h": 850
+ },
+ {
+  "file": "controllers.webp",
+  "caption": "Touch controllers and the autopilot below them",
+  "alt": "Two touch controllers above the autopilot panel",
+  "go": "touch",
+  "time": "dusk",
+  "w": 1080,
+  "h": 1350
+ },
+ {
+  "file": "levers.webp",
+  "caption": "Power, mixture and the covered fuel selector",
+  "alt": "Leather power lever, red mixture knob and a walnut fuel selector cover",
+  "go": "levers",
+  "time": "day",
+  "w": 1080,
+  "h": 1350
+ },
+ {
+  "file": "stick.webp",
+  "caption": "Side stick, engine knob and power switches",
+  "alt": "Leather side stick in front of a brass air vent and the switch row",
+  "go": "stick",
+  "time": "day",
+  "w": 1080,
+  "h": 1350
+ },
+ {
+  "file": "back.webp",
+  "caption": "The view from the back",
+  "alt": "Looking forward between the front seats",
+  "go": "backleft",
+  "time": "day",
+  "w": 1360,
+  "h": 850
+ },
+ {
+  "file": "bench.webp",
+  "caption": "The back seats, split 60/40",
+  "alt": "Three-place rear bench in brown leather with belts",
+  "go": "rear",
+  "time": "day",
+  "w": 1360,
+  "h": 850
+ },
+ {
+  "file": "overhead.webp",
+  "caption": "Emergency autoland and the task lights",
+  "alt": "Red emergency autoland button on the overhead console",
+  "go": "overhead",
+  "time": "day",
+  "w": 1080,
+  "h": 1350
+ },
+ {
+  "file": "grey.webp",
+  "caption": "From the right seat: grey cabin, obsidian leather",
+  "alt": "The flight deck from the right seat with grey trim, dark wood and black leather",
+  "go": "right",
+  "time": "day",
+  "w": 1360,
+  "h": 850,
+  "trim": [
+   "grey",
+   "obsidian"
+  ]
+ },
+ {
+  "file": "night.webp",
+  "caption": "On final approach after dark",
+  "alt": "The flight deck lit by its displays and accent lights, runway lights ahead",
+  "go": "left",
+  "time": "night",
+  "w": 1360,
+  "h": 850
+ }
+]

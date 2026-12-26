@@ -8,7 +8,7 @@ Sources
 - **PIM**: SR22T G7 Pilot's Information Manual, P/N 44768-001 (chapters 2, 3, 4, 9, 10, 11, 12, 15, 16, 17)
 - **POH**: SR22T G7 Pilot's Operating Handbook, P/N 44767-001 (sections 2 and 4)
 - **BRO**: manufacturer's 2026 product and flight deck brochures (what is fitted, interior layout)
-- **CFG**: manufacturer's online configurator (exterior, and the names of the interior options. Its 3D cabin view
+- **CFG**: manufacturer's online configurator (exterior, and the names of the interior options: Premium Tan and Grey cabins; Obsidian, Lunar and Graphite seats. Its 3D cabin view
   would not load here, so the interior follows the PIM figures and brochure pictures instead)
 - **AOPA**: "Transformative technology", AOPA Pilot, June 2025 (emergency autoland flight)
 - **MGA**: "Understanding the G7+", Mike Goulian Aviation, October 2025

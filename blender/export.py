@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 import build, look, mats
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SKIP = ('glass', 'legend', 'screen_pfd', 'screen_mfd', 'screen_gtc1', 'screen_gtc2')
+SKIP = ('glass', 'smoke', 'legend', 'screen_pfd', 'screen_mfd', 'screen_gtc1', 'screen_gtc2')
 DAY_K, LAMP_K = 2.0, 1.0                       # full scale of the 8-bit values
 
 
@@ -77,16 +77,15 @@ def bake(parts, spp):
                 if n.type == 'BSDF_PRINCIPLED': n.inputs['Emission Strength'].default_value = 0
     look.world(k=1.0); day = run('day', spp * 2)
     look.world(k=0.0)
-    for x in (-.047, .047): area((x, -.40, 1.198), (x * 6, -.72, .2), .02, 1.5)
-    for x in (-.030, .030): area((x, -1.485, 1.195), (x * 9, -1.72, .2), .02, 1.2)
+    for sx in (-1, 1): area((sx * .0305, -.3325, 1.1360), (sx * .27, -.62, .45), .024, 1.7)
+    for sx in (-1, 1): area((sx * .0365, -1.4245, 1.1500), (sx * .30, -1.70, .40), .024, 1.2)
     task = run('task lights', spp); clear()
-    for sx in (-1, 1): area((sx * .085, -1.52, 1.205), (sx * .6, -1.52, .9), 1.1, 1.4, 'RECTANGLE', .012)
-    for sx in (-1, 1): area((sx * .30, .12, .535), (sx * .30, .16, 0), .16, .55, 'RECTANGLE', .03)
-    area((0, -1.10, .10), (0, -1.6, .0), .12, .35, 'RECTANGLE', .03)
-    for sx in (-1, 1): area((sx * .52, -.10, .365), (sx * .56, .15, .12), .05, .10)
-    acc = run('accent and footwell', spp); clear()
-    for o, w, h, e in ((build.panel.BLADE.pt(-.1825, .007, .016), .30, .188, 1.0), (build.panel.BLADE.pt(.1825, .007, .016), .30, .188, 1.0), (build.panel.SHELF.pt(-.13, 0, .010), .118, .082, .22), (build.panel.SHELF.pt(.07, 0, .010), .118, .082, .22)):
-        fr = build.panel.BLADE if e > .5 else build.panel.SHELF; area(tuple(o), tuple(o + fr.n), w, e, 'RECTANGLE', h)
+    for sx in (-1, 1): area((sx * .30, .02, .470), (sx * .30, .10, 0), .20, .60, 'RECTANGLE', .03)                   # under the dash
+    for sx in (-1, 1): area((sx * .540, -.02, .225), (sx * .590, -.02, .150), .26, .05, 'RECTANGLE', .012)           # inside the knee pockets
+    for sx in (-1, 1): area((sx * .30, -1.13, .230), (sx * .30, -1.35, 0), .24, .30, 'RECTANGLE', .03)               # back seat floor
+    for sx in (-1, 1): area((sx * .0980, -1.10, 1.2340), (sx * .30, -1.10, 1.330), 1.00, .50, 'RECTANGLE', .010)        # along the overhead console
+    acc = run('accent and footwell', spp); clear(); P = build.panel
+    for fr, u, w, h, e in ((P.PFD, 0, *P.SCREEN, 1.0), (P.MFD, 0, *P.SCREEN, 1.0), (P.TOUCH, P.GTC_X[0], *P.GTC_SCREEN, .22), (P.TOUCH, P.GTC_X[1], *P.GTC_SCREEN, .22)): o = fr.pt(u, 0, .012); area(tuple(o), tuple(o + fr.n), w, e, 'RECTANGLE', h)
     glow = run('display glow', spp); clear()
     lum = lambda a: a @ np.array([.2126, .7152, .0722])
     lamp = np.stack([lum(task), lum(acc), lum(glow)], 1); bpy.data.objects.remove(ob, do_unlink=True)
@@ -98,7 +97,7 @@ def bake(parts, spp):
 def probe(path):
     """Equirectangular view from between the front seats: reflections for the web version."""
     look.world(k=1.0); look.cycles(512, 256, 160, exposure=0); s = bpy.context.scene; c = bpy.data.cameras.new('p'); o = bpy.data.objects.new('p', c); s.collection.objects.link(o); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'
-    o.location = (-.12, -.62, .98); o.rotation_euler = (math.pi / 2, 0, 0); s.view_settings.view_transform = 'Standard'; s.view_settings.look = 'None'; s.view_settings.exposure = -1.0; look.shoot(path, o, q=90)
+    o.location = (-.10, -.66, .99); o.rotation_euler = (math.pi / 2, 0, 0); s.view_settings.view_transform = 'Standard'; s.view_settings.look = 'None'; s.view_settings.exposure = -1.0; look.shoot(path, o, q=90)
 
 
 # ---------------------------------------------------------------- GLB writer
@@ -131,7 +130,7 @@ def write(parts, path):
             im = cv2.imread(os.path.join(mats.TEX, name), cv2.IMREAD_UNCHANGED)
             if name == 'legends.png': ok, b = cv2.imencode('.webp', im, [cv2.IMWRITE_WEBP_QUALITY, 92]); tex[name] = g.image(b.tobytes(), 'image/webp')
             else:
-                n = 512 if name == 'walnut.jpg' else 256; im = cv2.resize(im, (n * im.shape[1] // im.shape[0], n), interpolation=cv2.INTER_AREA); ok, b = cv2.imencode('.jpg', im, [cv2.IMWRITE_JPEG_QUALITY, 84]); tex[name] = g.image(b.tobytes(), 'image/jpeg')
+                n = 256; im = cv2.resize(im, (n * im.shape[1] // im.shape[0], n), interpolation=cv2.INTER_AREA); ok, b = cv2.imencode('.jpg', im, [cv2.IMWRITE_JPEG_QUALITY, 84]); tex[name] = g.image(b.tobytes(), 'image/jpeg')
         return tex[name]
     def material(name):
         if name in mat: return mat[name]
@@ -140,7 +139,7 @@ def write(parts, path):
             col, rough, metal, tx, size, nk, ex = mats.SPEC[name]; p = dict(roughnessFactor=rough, metallicFactor=metal)
             if col: p['baseColorFactor'] = [*[round(x, 4) for x in mats.srgb(col)], 1]
             if tx:
-                t = dict(index=texture(tx), extensions=dict(KHR_texture_transform=dict(scale=[1 / size, 1 / size * (2 if tx == 'walnut.jpg' else 1)])))
+                t = dict(index=texture(tx), extensions=dict(KHR_texture_transform=dict(scale=[1 / size, 1 / size])))
                 if nk: t['scale'] = nk; d['normalTexture'] = t
                 else: p['baseColorTexture'] = t
             if ex.get('emit'): d['emissiveFactor'] = [round(x, 4) for x in mats.srgb(ex['emit'][0])]
@@ -149,6 +148,7 @@ def write(parts, path):
             t = dict(index=texture('legends.png')); d.update(pbrMetallicRoughness=dict(baseColorTexture=t, metallicFactor=0, roughnessFactor=.5), emissiveTexture=t, emissiveFactor=[.4, .4, .4], alphaMode='BLEND')
             for x in ('EXT_texture_webp',):
                 if x not in g.j['extensionsUsed']: g.j['extensionsUsed'].append(x)
+        elif name == 'smoke': d.update(pbrMetallicRoughness=dict(baseColorFactor=[.02, .025, .025, .8], metallicFactor=0, roughnessFactor=.05), alphaMode='BLEND')
         elif name == 'glass': d.update(pbrMetallicRoughness=dict(baseColorFactor=[.75, .85, .8, .08], metallicFactor=0, roughnessFactor=.02), alphaMode='BLEND')
         else: d.update(pbrMetallicRoughness=dict(baseColorFactor=[.01, .012, .014, 1], metallicFactor=0, roughnessFactor=.15))
         g.j['materials'].append(d); mat[name] = len(g.j['materials']) - 1; return mat[name]
@@ -190,7 +190,20 @@ def write(parts, path):
     g.save(path); print(f'{path}: {tris} triangles, {verts} vertices, {os.path.getsize(path) / 1e6:.2f} MB, {len(g.j["meshes"])} meshes')
 
 
+def paint(path):
+    """New colours, roughness and metalness from mats.py for a model that is already baked."""
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n])
+    for m in j['materials']:
+        if m['name'] in mats.SPEC:
+            col, rough, metal, tx, size, nk, ex = mats.SPEC[m['name']]; p = m['pbrMetallicRoughness']; p.update(roughnessFactor=rough, metallicFactor=metal)
+            if col: p['baseColorFactor'] = [*[round(x, 4) for x in mats.srgb(col)], 1]
+            if nk and 'normalTexture' in m: m['normalTexture']['scale'] = nk
+    js = json.dumps(j, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); rest = b[20 + n:]
+    open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 20 + len(js) + len(rest)) + struct.pack('<II', len(js), 0x4E4F534A) + js + rest); print('painted', path)
+
+
 if __name__ == '__main__':
+    if '--paint' in sys.argv: paint(os.path.join(ROOT, 'model', 'flight-deck.glb')); sys.exit()
     spp = int(sys.argv[1]) if len(sys.argv) > 1 else 96; t = time.time(); sc, made = build.build(); parts = collect(); print('parts', len(parts)); bake(parts, spp)
     os.makedirs(os.path.join(ROOT, 'model'), exist_ok=True); write(parts, os.path.join(ROOT, 'model', 'flight-deck.glb'))
     if '--probe' in sys.argv: probe(os.path.join(ROOT, 'model', 'cabin-probe.jpg'))

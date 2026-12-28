@@ -10,9 +10,18 @@
   "hero": true
  },
  {
+  "file": "door.webp",
+  "caption": "From the left door: side yoke, displays, console and right seat",
+  "alt": "Looking across the cabin from the left door at the side yoke, displays, console and right seat",
+  "go": "across",
+  "time": "day",
+  "w": 1360,
+  "h": 850
+ },
+ {
   "file": "panel.webp",
   "caption": "Both displays at dusk. The right one draws the power network",
-  "alt": "Primary and multifunction displays at dusk",
+  "alt": "Primary and multifunction displays at dusk above the two touch controllers",
   "go": "panel",
   "time": "dusk",
   "w": 1360,
@@ -20,8 +29,8 @@
  },
  {
   "file": "controllers.webp",
-  "caption": "Touch controllers and the autopilot below them",
-  "alt": "Two touch controllers above the autopilot panel",
+  "caption": "Touch controllers in their satin frame, autopilot below",
+  "alt": "Two touch controllers in a silver frame above the autopilot panel",
   "go": "touch",
   "time": "dusk",
   "w": 1080,
@@ -29,8 +38,8 @@
  },
  {
   "file": "levers.webp",
-  "caption": "Power, mixture and the covered fuel selector",
-  "alt": "Leather power lever, red mixture knob and a walnut fuel selector cover",
+  "caption": "Power, mixture, climate panel and the covered fuel selector",
+  "alt": "Black and silver power lever and red mixture knob on a black console with silver edges",
   "go": "levers",
   "time": "day",
   "w": 1080,
@@ -38,8 +47,8 @@
  },
  {
   "file": "stick.webp",
-  "caption": "Side stick, engine knob and power switches",
-  "alt": "Leather side stick in front of a brass air vent and the switch row",
+  "caption": "Side yoke, engine knob and power switches",
+  "alt": "Black side yoke with trim switch and red button, in front of the engine knob and air vent",
   "go": "stick",
   "time": "day",
   "w": 1080,
@@ -48,7 +57,7 @@
  {
   "file": "back.webp",
   "caption": "The view from the back",
-  "alt": "Looking forward between the front seats",
+  "alt": "Looking forward between the front seats from the rear bench",
   "go": "backleft",
   "time": "day",
   "w": 1360,
@@ -57,7 +66,7 @@
  {
   "file": "bench.webp",
   "caption": "The back seats, split 60/40",
-  "alt": "Three-place rear bench in brown leather with belts",
+  "alt": "Rear bench in light leather with black quilted bands and three belts",
   "go": "rear",
   "time": "day",
   "w": 1360,
@@ -65,24 +74,39 @@
  },
  {
   "file": "overhead.webp",
-  "caption": "Emergency autoland and the task lights",
-  "alt": "Red emergency autoland button on the overhead console",
+  "caption": "Safe Return autoland button and parachute cover",
+  "alt": "Overhead console with the red autoland button and the parachute handle cover",
   "go": "overhead",
   "time": "day",
   "w": 1080,
   "h": 1350
  },
  {
-  "file": "grey.webp",
-  "caption": "From the right seat: grey cabin, obsidian leather",
-  "alt": "The flight deck from the right seat with grey trim, dark wood and black leather",
+  "file": "tan.webp",
+  "caption": "Tan cabin, Champagne leather throughout",
+  "alt": "The flight deck from the right seat with a tan lower cabin and champagne leather",
   "go": "right",
   "time": "day",
   "w": 1360,
   "h": 850,
   "trim": [
-   "grey",
-   "obsidian"
+   "tan",
+   "champagne",
+   "leather"
+  ]
+ },
+ {
+  "file": "mocha.webp",
+  "caption": "Tan cabin, Mocha leather with black Alcantara",
+  "alt": "Rear bench in brown leather with black quilted bands",
+  "go": "rear",
+  "time": "day",
+  "w": 1360,
+  "h": 850,
+  "trim": [
+   "tan",
+   "mocha",
+   "alcantara"
   ]
  },
  {

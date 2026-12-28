@@ -7,7 +7,7 @@ const D = Math.PI / 180, WHEELS = 0.86;            // cabin floor above the grou
 /* Colours are linear light. "exp" is the exposure used for the outside picture. */
 const c3 = (h, k = 1) => new Color(h).multiplyScalar(k);
 export const TIMES = {
-  day: { top: c3('#2a68b4', 1), mid: c3('#7db0dd', 1), hor: c3('#dbe6ea', 1), sun: c3('#fff0d2'), sunK: 2.6, amb: c3('#a9c4e2', 0.85), elev: 40, az: 235, exp: 1, glow: 0.5, stars: 0, lights: 0 },
+  day: { top: c3('#2a68b4', 1), mid: c3('#7db0dd', 1), hor: c3('#dbe6ea', 1), sun: c3('#fff0d2'), sunK: 2.6, amb: c3('#a9c4e2', 0.85), elev: 47, az: 172, exp: 1, glow: 0.5, stars: 0, lights: 0 },
   dusk: { top: c3('#1c2f5e', 0.75), mid: c3('#8a6f8c', 0.75), hor: c3('#ffb06a', 0.95), sun: c3('#ff9c4e'), sunK: 1.5, amb: c3('#6a78a8', 0.42), elev: 7, az: 272, exp: 1, glow: 1.3, stars: 0.12, lights: 0.8 },
   night: { top: c3('#02040a', 1), mid: c3('#060d1c', 1), hor: c3('#122038', 1), sun: c3('#9fb6e0'), sunK: 0.035, amb: c3('#27395e', 0.10), elev: 34, az: 200, exp: 1, glow: 0.02, stars: 1, lights: 1 },
 };

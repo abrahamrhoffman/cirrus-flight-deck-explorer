@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Flight deck explorer</title>
-<meta name="claude:search" content="Interactive 3D SR22T G7 flight deck: front and back seats, working displays, autopilot, switches, breakers, guided procedures and emergency autoland.">
-<meta name="description" content="An interactive SR22T G7 flight deck, front and back seats, with working displays, switches, autopilot and guided procedures.">
+<title>SR22T G7+ flight deck explorer</title>
+<meta name="claude:search" content="Interactive 3D SR22T G7+ flight deck: front and back seats, working displays, side yokes, autopilot, switches, breakers, guided procedures and Safe Return autoland.">
+<meta name="description" content="An interactive SR22T G7+ flight deck, front and back seats, with working displays, switches, autopilot and guided procedures.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#17251f">
+<meta name="theme-color" content="#1a1b1d">
 <style>/*FONTS*/
 /*CSS*/</style>
 </head>
@@ -14,7 +14,7 @@
 <div id="load">
   <!--HERO-->
   <div class="intro">
-    <h1>Flight Deck Explorer</h1>
+    <h1>SR22T G7+ Flight Deck</h1>
     <div class="seam" role="progressbar" aria-label="Loading"><i></i></div>
     <p>Bringing in the airplane</p>
   </div>
@@ -65,21 +65,22 @@
 
 <template id="planimg"><!--PLAN--></template>
 <template id="about">
-  <p>A working model of an SR22T G7-series flight deck, front and back seats. Every switch, knob, lever, breaker and touch screen is live: they feed one simulation of the electrical system, engine, fuel, ice protection, autopilot and flight.</p>
+  <p>A working model of the SR22T G7+ flight deck, front and back seats. Every switch, knob, lever, breaker and touch screen is live: they feed one simulation of the electrical system, engine, fuel, ice protection, autopilot and flight.</p>
   <h3>How to use it</h3>
   <ul>
     <li>Drag to look around. Pinch or scroll to zoom.</li>
-    <li>Tap a control to work it. Drag knobs, levers and the stick.</li>
+    <li>Tap a control to work it. Drag knobs, levers and the side yoke.</li>
     <li>Tap a display or a panel to go closer. The arrow at the top left takes you back to your seat.</li>
     <li>Guides walk through real procedures and can do any step for you.</li>
   </ul>
   <div data-sound></div>
   <h3>What is real</h3>
-  <p>Control positions, labels, limits and behaviour follow the published SR22T G7 Pilot's Information Manual and Operating Handbook, with G7+ additions such as emergency autoland. Shapes, colours and screen graphics are original work, not copies of the manufacturers' designs. Engine and handling numbers between the published limits are tuned by feel. The countryside, airports and frequencies are made up.</p>
+  <p>The cabin was measured from the official configurator's interior views and from photographs of G7+ airplanes, then modeled from scratch: panel, touch controllers, side yokes, console, doors, seats and overhead. The interiors are the ones offered for sale. Screen layouts follow the real displays, redrawn for this page. Makers' logos are left off.</p>
+  <p>Labels, limits and behavior follow the published Pilot's Information Manual and Operating Handbook. Engine and handling numbers between the published limits are tuned by feel. The countryside, airports, charts and frequencies are made up.</p>
   <p><strong>Not for flight training, planning or navigation.</strong></p>
   <h3>How it was made</h3>
-  <p>The cabin is built by Python scripts in Blender. Cycles rendered the stills and computed the soft light stored in the live model. The displays are drawn as you watch. Source code and references are in the <a href="https://github.com/abrahamrhoffman/cirrus-flight-deck-explorer" target="_blank" rel="noopener">project repository</a>.</p>
-  <p class="small">Cirrus, SR22T and Perspective Touch+ are trademarks of Cirrus Design Corporation. Built with three.js and the B612 typeface.</p>
+  <p>The cabin is built by Python scripts in Blender. Cycles rendered the stills and computed the soft light stored in the live model. The displays are drawn as you watch. Source code, measurements and references are in the <a href="https://github.com/abrahamrhoffman/cirrus-flight-deck-explorer" target="_blank" rel="noopener">project repository</a>.</p>
+  <p class="small">Cirrus, SR22T, Perspective Touch+ and Safe Return are trademarks of Cirrus Design Corporation. Garmin is a trademark of Garmin Ltd. Alcantara is a trademark of Alcantara S.p.A. Built with three.js and the B612 typeface.</p>
 </template>
 
 <script type="application/octet-stream" id="probe"><!--PROBE--></script>

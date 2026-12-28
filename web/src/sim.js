@@ -19,12 +19,15 @@ export const BREAKERS = { // name: bus
 };
 export const MAGS = ['OFF', 'RIGHT', 'LEFT', 'BOTH'];
 
+/* Cabin light switch: 1 on, 0 automatic (while a door is open), -1 off. */
+export const cabinLit = (S) => (S.sw.cabin > 0 || (S.sw.cabin === 0 && (S.doorL || S.doorR)) ? 1 : 0);
+
 export function create() {
   const S = {
     t: 0, rate: 1, paused: false,
-    sw: { bat1: 0, bat2: 0, alt1: 0, alt2: 0, strb: 0, land: 0, ice: 0, probe: 0, oxy: 0, ipon: 0, ipmode: 0, ipmax: 0, ipbk: 0, ipws: 0, pump: 0, elt: 0, starter: 1, cabin: 0 },
+    sw: { bat1: 0, bat2: 0, alt1: 0, alt2: 0, strb: 0, land: 0, ice: 0, oxy: 0, ipon: 0, ipmode: 0, ipmax: 0, ipbk: 0, ipws: 0, pump: 0, elt: 0, starter: 1, cabin: 1 },
     cb: Object.fromEntries(Object.keys(BREAKERS).map((k) => [k, 1])),
-    kn: { engine: 0, inst: 0.75, fan: 0, temp: 0.45, vent: 1, ac: 0, recirc: 0, taskL: 0, taskR: 0, taskRL: 0, taskRR: 0, accent: 0.6, ventL: 1, ventR: 1, altstatic: 0, friction: 0.5 },
+    kn: { engine: 0, inst: 0.75, fan: 0, temp: 0.45, vent: 1, ac: 0, recirc: 0, taskL: 0, taskR: 0, taskRL: 0, taskRR: 0, accent: 0.6, ventL: 1, ventR: 1, ventRL: 1, ventRR: 1, altstatic: 0, friction: 0.5 },
     lv: { power: 0, mixture: 0, flaps: 0 }, flapPos: 0, flapInhibit: 0,
     fuel: { L: 41, R: 38.5, sel: 'L', lid: 0, valve: 'L', used: 0, burned: 0 },
     brake: { park: 1, L: 0, R: 0 }, stick: { p: 0, r: 0 }, rud: 0, trim: 95, trimR: 0,
@@ -59,7 +62,7 @@ function place(S, o) {
 }
 export function preset(S, name) {
   const a = airport('XSPR'), s = Math.sin(a.hdg * D), c = Math.cos(a.hdg * D), run = (on) => {
-    Object.assign(S.sw, { bat1: on, bat2: on, alt1: on, alt2: on, strb: on, land: 0, ice: 0, probe: 0, oxy: 0, ipon: 0, ipmode: 0, ipbk: 0, pump: 0, elt: 0, starter: 1 }); S.kn.engine = on ? 3 : 0; for (const k in S.cb) S.cb[k] = 1;
+    Object.assign(S.sw, { bat1: on, bat2: on, alt1: on, alt2: on, strb: on, land: 0, ice: 0, oxy: 0, ipon: 0, ipmode: 0, ipbk: 0, pump: 0, elt: 0, starter: 1 }); S.kn.engine = on ? 3 : 0; for (const k in S.cb) S.cb[k] = 1;
     const e = S.eng; e.on = !!on; e.crank = 0; e.cool = 0; e.prime = on ? 1 : 0; Object.assign(e, on ? { rpm: 1000, oilT: 178, oilP: 42, cht: 300, tit: 1300, egt: 1260 } : { rpm: 0, oilT: 82, oilP: 0, cht: 84, tit: 84, egt: 84, ff: 0, hp: 0, pct: 0 });
     if (on) e.ff = 4; S.el.boot = {}; if (on) for (const k of ['pfd', 'mfd', 'gtc1', 'gtc2']) S.el.boot[k] = 1; S.fuel.lid = 0; S.kn.altstatic = 0;
   };
@@ -92,7 +95,7 @@ function electrics(S, dt) {
   Object.assign(v, { m1, m2, mb1: m2, mb2: m2, mb3: m1, ness: m2, ac1: m1, ac2: m1, eb1: e1, eb2: Math.max(ed, e1 ? e1 - 0.2 : 0), cpb: vb1, ess: e1 });
   const L = (k, a) => (hot(S, k) ? a : 0); let l1 = 0, l2 = 0, le = 0;
   l1 += L('fuelvalve', 0.4) + L('yaw', 1) + (S.kn.fan && hot(S, 'cabfan') ? 3 + S.kn.fan * 3 : 0) + (S.kn.ac && eng.on ? L('accond', 13) + L('accomp', 4) : 0) + (sw.land && m1 ? 6 : 0);
-  l2 += (sw.probe || S.probeAuto ? L('pitot', 6) + L('stallheat', 5) : 0) + L('navlt', 1.6) + (sw.strb ? L('strobe', 3.4) : 0) + (sw.pump ? L('fuelpump', sw.pump < 0 ? 4 : 2.6) : 0) + L('mfda', 4) + L('fan1', 1) + L('fan2', 1) + (sw.land ? L('landlt', 4) : 0) + L('gia2', 2) + L('com2', 1.2) + L('adahrs2', 0.6) + L('apctrl', 0.6) + (S.ap.on ? L('apservo', 2) : 0) + L('intlt', 1.5) + (S.ip.on ? L('ice1', 3) : 0) + L('xpdr', 1) + L('datalink', 0.8) + L('traffic', 1);
+  l2 += (S.probeAuto ? L('pitot', 6) + L('stallheat', 5) : 0) + L('navlt', 1.6) + (sw.strb ? L('strobe', 3.4) : 0) + (sw.pump ? L('fuelpump', sw.pump < 0 ? 4 : 2.6) : 0) + L('mfda', 4) + L('fan1', 1) + L('fan2', 1) + (sw.land ? L('landlt', 4) : 0) + L('gia2', 2) + L('com2', 1.2) + L('adahrs2', 0.6) + L('apctrl', 0.6) + (S.ap.on ? L('apservo', 2) : 0) + L('intlt', 1.5) + (S.ip.on ? L('ice1', 3) : 0) + L('xpdr', 1) + L('datalink', 0.8) + L('traffic', 1);
   le += L('pfda', 4) + L('gtc1a', 1.4) + L('gtc2a', 1.4) + L('gia1', 2) + L('com1', S.btn.ptt ? 5 : 1.2) + L('adahrs1', 0.6) + L('gea', 0.8) + L('stbya', 0.5);
   if (eng.starting) l1 += 140;
   const chg = a1 ? clamp((1 - el.soc1) * 60, 0, 22) : 0; let b1 = 0;
@@ -157,7 +160,7 @@ function systems(S, dt) {
   let flow = 0; if (hot(S, 'ice1') && sw.ipon) flow = sw.ipmode ? 2 : ip.cyc < 30 ? 4 : 0; if (ip.maxT > 0 && hot(S, 'ice1')) flow = 4; if (sw.ipbk && hot(S, 'ice2')) flow = Math.max(flow, 2); ip.on = !!(flow || (sw.ipon && hot(S, 'ice1'))); ip.flow = flow;
   const use = ((flow + (ip.wsT > 0 ? 1 : 0)) * 3.05 * dt) / 3600, tk = ip.sel || (ip.L >= ip.R ? 'L' : 'R'); ip[tk] = Math.max(0, ip[tk] - use); ip.tank = tk;
   if (sw.oxy && hot(S, 'intlt')) S.oxy = Math.max(0, S.oxy - dt * 0.05);
-  S.probeAuto = !S.ac.ground && S.ac.oat <= 5 && hot(S, 'pitot') ? 1 : 0; S.probeOn = (sw.probe || S.probeAuto) && hot(S, 'pitot') ? 1 : 0;
+  S.probeAuto = !S.ac.ground && S.ac.oat <= 5 && hot(S, 'pitot') ? 1 : 0; S.probeOn = S.probeAuto;
 }
 
 /* ------------------------------------------------------------------ flight */
@@ -219,7 +222,7 @@ function navigate(S) {
   const dx = to.x - fr.x, dy = to.y - fr.y, L = Math.hypot(dx, dy) || 1, crs = N.direct || to.kind === 'map' && !N.direct ? (N.direct ? Math.atan2(dx, dy) / D : N.dest.crs) : Math.atan2(dx, dy) / D, s = Math.sin(crs * D), c = Math.cos(crs * D), rx = A.x - to.x, ry = A.y - to.y;
   N.dtk = wrap360(crs); N.xtk = (rx * c - ry * s) / NM; N.dis = Math.hypot(rx, ry) / NM; N.along = -(rx * s + ry * c) / NM; N.to = to; N.brg = wrap360(Math.atan2(-rx, -ry) / D); N.ete = A.gs > 25 ? (N.dis / A.gs) * 3600 : 0; N.full = to.kind === 'map' ? 0.3 : N.leg >= 4 ? 1 : 2;
   const next = P[N.leg + 1], turn = next && !N.direct ? Math.abs(wrap180(Math.atan2(next.x - to.x, next.y - to.y) / D - N.dtk)) : 0, lead = clamp((A.gs / 60) * 0.18 * Math.tan((turn / 2) * D) + 0.05, 0.05, 2);
-  if (!A.ground && N.along < lead && N.dis < 4) { if (N.direct) { N.direct = null; } else if (to.kind !== 'map') N.leg = Math.min(P.length - 1, N.leg + 1); }
+  if (!A.ground && !N.obs && N.along < lead && N.dis < 4) { if (N.direct) { N.direct = null; } else if (to.kind !== 'map') N.leg = Math.min(P.length - 1, N.leg + 1); }
   // glidepath to the destination runway
   const r = N.dest, ax = A.x - r.x, ay = A.y - r.y, d = -(ax * Math.sin(r.crs * D) + ay * Math.cos(r.crs * D)); N.thr = d / NM; if (d > 200 && d < 14 * NM && Math.abs(wrap180(A.hdg - r.crs)) < 80 && N.apprLoaded && N.leg >= 4) { const want = r.apt.elev + 50 + (d / NM) * 318.5; N.gpdev = (A.alt - want) / Math.max(60, (d / NM) * 72); N.gpok = true; N.gpalt = want; }
 }
@@ -241,7 +244,7 @@ function vnavAlt(S) { // 3-degree path down to the next altitude in the plan
   const N = S.nav, P = N.plan; let d = N.dis; for (let i = N.leg; i < P.length; i++) { const w = P[i]; if (i > N.leg) d += Math.hypot(w.x - P[i - 1].x, w.y - P[i - 1].y) / NM; if (w.alt < S.ac.ind - 60) { const a = w.alt + d * 318.5; return a < S.ap.altRef ? { alt: Math.max(a, w.alt), fpm: S.ac.gs * 5.3 } : { alt: S.ap.altRef, fpm: 0 }; } } return { alt: S.ap.altRef, fpm: 0 };
 }
 export function apKey(S, k) {
-  const ap = S.ap, A = S.ac, on = S.el.up.afcs; if (!on) { note(S, 'The autopilot has no power. Turn on BAT 1 and check the AP breakers.'); return; } if (S.al && k !== 'lvl') { note(S, 'Emergency autoland is flying. Press AP DISC on the side stick to take over.'); return; }
+  const ap = S.ap, A = S.ac, on = S.el.up.afcs; if (!on) { note(S, 'The autopilot has no power. Turn on BAT 1 and check the AP breakers.'); return; } if (S.al && k !== 'lvl') { note(S, 'Emergency autoland is flying. Press AP DISC on the side yoke to take over.'); return; }
   const fd = () => { if (!ap.fd) { ap.fd = 1; ap.lat = ap.lat || 'ROL'; ap.bankRef = A.bank; ap.ver = ap.ver || 'PIT'; ap.pitRef = Math.round(A.pitch / D / 0.5) * 0.5; } }, arm = () => { if (!['ALT', 'GP', 'LVL', 'ALTS'].includes(ap.ver)) ap.verArm = 'ALTS'; };
   if (k === 'ap') { if (ap.on) return disconnect(S); if (A.ground) { note(S, 'The autopilot engages in the air, above 400 feet after takeoff.'); fd(); return; } fd(); ap.on = 1; }
   else if (k === 'fd') { if (ap.on) return; if (ap.fd) { ap.fd = 0; ap.lat = ap.ver = ap.latArm = ap.verArm = ''; } else fd(); }
@@ -300,7 +303,7 @@ function alerts(S, dt) {
     if (el.v.ess < 24.5 && el.v.ess > 0) (run ? W : C)('ESS BUS LOW'); if (hold('a1', !up.a1 && run, 4)) C('ALT 1'); if (hold('a2', !up.a2 && run, 4)) C('ALT 2'); if (hold('b1', el.a.bat1 < -4 && run, 8)) C('BAT 1 DISCHARGE');
   } else if (up.pfd) C('ENGINE DATA');
   if (S.fuelAutoFail) C('FUEL VALVE AUTO FAIL'); if (f.sel === 'OFF') W('FUEL OFF'); if (f.L + f.R < 14) W('FUEL QTY'); else if (Math.min(f.L, f.R) < 14) C('FUEL QTY'); if (Math.abs(f.L - f.R) > 10) C('FUEL IMBALANCE'); if (f.lid) I('FUEL SELECTOR MANUAL');
-  if (S.flapInhibit) C('FLAPS AIRSPEED INHIBIT'); if (e.starting) C('STARTER ENGAGED'); if (S.brake.park && (e.rpm > 1500 || !A.ground)) C('PARK BRAKE'); else if (S.brake.park) I('PARK BRAKE SET'); if (!A.ground && A.oat <= 5 && !S.probeOn) C('PROBE HEAT OFF'); if (S.probeAuto && !sw.probe) I('PROBE HEAT AUTO'); if (S.kn.altstatic) I('ALT STATIC'); if (!up.stall) C('STALL WARN FAIL'); if (sw.elt) W('ELT ON');
+  if (S.flapInhibit) C('FLAPS AIRSPEED INHIBIT'); if (e.starting) C('STARTER ENGAGED'); if (S.brake.park && (e.rpm > 1500 || !A.ground)) C('PARK BRAKE'); else if (S.brake.park) I('PARK BRAKE SET'); if (!A.ground && A.oat <= 5 && !S.probeOn) C('PROBE HEAT OFF'); if (S.probeOn) I('PROBE HEAT AUTO'); if (S.kn.altstatic) I('ALT STATIC'); if (!up.stall) C('STALL WARN FAIL'); if (sw.elt) W('ELT ON');
   if (!S.esp.on) I('ESP OFF'); if (S.esp.act) C('ESP'); if (S.ip.maxT > 0) I('ICE PROTECT MAX'); if (S.ip.L + S.ip.R < 1.5) C('ICE FLUID LOW'); if (S.bk) I('DISPLAY BACKUP'); if (S.chute) W('PARACHUTE'); if (S.al) W('AUTOLAND ACTIVE');
   if (!A.ground && A.alt > LIM.flapsCeiling && S.flapPos > 1) C('FLAPS ALTITUDE');
   const cm = clMax(S.flapPos), warnA = (cm * 0.877 - CL0 - flapCL(S.flapPos)) / CLA, warn = up.stall && !A.ground && A.tas > 50 && A.alpha > warnA && !S.chute; S.stallWarn = warn || (A.ground && up.stall && e.rpm < 500 && S.flapPos > 99 && S.flags.stallTest); S.shaker = S.stallWarn ? 1 : 0; const k = clamp((A.alt - 17500) / 7500, 0, 1); S.vne = lerp(205, 175, k); S.vno = lerp(176, 150, k); S.over = A.ias > S.vne; S.vfe = S.flapPos > 60 ? 110 : S.flapPos > 5 ? 150 : 0;

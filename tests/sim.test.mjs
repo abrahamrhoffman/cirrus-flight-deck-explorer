@@ -57,3 +57,4 @@ test('autoland starts by itself a minute after automatic level mode', () => {
   assert.ok(S.flags.autoLvl, 'protection worked long enough to engage level mode'); for (let i = 0; i < 55 * 20; i++) F.step(S, 0.05); assert.ok(!S.al, 'not yet after 55 s'); for (let i = 0; i < 8 * 20; i++) F.step(S, 0.05); assert.ok(S.al, 'autoland is flying after a minute');
   const Q = F.create(); F.preset(Q, 'cruise'); F.apKey(Q, 'lvl'); for (let i = 0; i < 90 * 20; i++) F.step(Q, 0.05); assert.ok(!Q.al, 'pressing LVL yourself never starts it');
 });
+test('cabin light switch: on, automatic while a door is open, off', () => { const S = F.create(); assert.equal(F.cabinLit(S), 1); S.sw.cabin = 0; assert.equal(F.cabinLit(S), 0); S.doorL = 1; assert.equal(F.cabinLit(S), 1); S.sw.cabin = -1; assert.equal(F.cabinLit(S), 0); });

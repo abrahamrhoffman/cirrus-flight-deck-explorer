@@ -1,175 +1,320 @@
-"""Seats: lofted shells with tufted channels, piping and belts. Front pair plus a 60/40 rear bench."""
+"""Seats: bolstered front pair with separate headrests, and the 60/40 rear bench. Each seat is leather round a quilted U-shaped
+band round a perforated centre. Panels are height fields over their own outline, with stitched creases pressed in."""
 import math
 import numpy as np
 from geo import *
 import cabin
-from panel import ring, stitches
+from cabin import ccw, orient_out, orient_to
 
-SEAT_Z = .335          # cushion crown height
-FRONT_Y = -.800        # front seat reference (hip line)
-REAR_Y = -1.690
-
-
-FX = .64                                  # half-width (fraction) that gets even sampling
-_xf = np.linspace(FX, -FX, 73)
-ANG = np.concatenate([np.linspace(-PI / 2, math.acos(FX ** 1.7), 34, endpoint=False), np.arccos(np.sign(_xf) * np.abs(_xf) ** 1.7),
-                      np.linspace(math.acos(-(FX ** 1.7)), 3 * PI / 2, 35)[1:-1]])
-NA = len(ANG); MID = 34 + 36                # column at the front centre
+FX = .2950                                                   # front seat centre, either side
+HINGE_F = (-.9250, .4200, 11.5)                              # y, z, lean of the front backs
+HINGE_R = (-1.7350, .3600, 14.8)
+SPLIT = .1000                                                # rear bench splits here: 60 % on the aircraft's left
 
 
-def col(xf):
-    """Front column nearest to x = xf * half-width (positive = +x)."""
-    return MID - int(round(xf / FX * 36)) if abs(xf) <= FX else (34 - int(round((abs(xf) - FX) / (1 - FX) * 16)) if xf > 0 else MID + 36 + int(round((abs(xf) - FX) / (1 - FX) * 16)))
+# ---------------------------------------------------------------- panels with pressed seams
+def line_dist(P, line):
+    a = np.asarray(line, float)[:-1]; d = np.asarray(line, float)[1:] - a; L = np.maximum((d ** 2).sum(1), 1e-18); out = np.full(len(P), 9e9)
+    for i in range(0, len(P), 3000):
+        q = P[i:i + 3000, None] - a[None]; t = np.clip((q * d[None]).sum(2) / L, 0, 1); out[i:i + 3000] = np.sqrt(((q - t[..., None] * d[None]) ** 2).sum(2)).min(1)
+    return out
 
 
-def back_section(hw, dep, bol, chan, n_ch, wc, pillow=.0085, back_round=2.6, bw=.17):
-    """Closed horizontal section, x across and y front-to-back (front = +y), starting mid-back."""
-    c, s = np.cos(ANG), np.sin(ANG)
-    x = hw * np.sign(c) * np.abs(c) ** (2 / 3.4); y = dep * np.where(s > 0, np.abs(s) ** (2 / 3.6), -np.abs(s) ** (2 / back_round))
-    front = s > .05; q = np.abs(x) / hw
-    y = y + front * bol * (np.exp(-((q - .80) / bw) ** 2) - .25)
-    if n_ch and chan > 0:
-        k = np.abs(x) < wc; u = (x / wc * .5 + .5) * n_ch; f = np.abs((u - np.floor(u)) * 2 - 1)
-        y = y + front * k * chan * pillow * (1 - f ** 2.6) - front * k * chan * pillow * .55
-    return np.column_stack([x, y])
+def press(P, seams):
+    g = np.zeros(len(P))
+    for ln, dep, w in seams: d = line_dist(P, ln) / w; g = np.maximum(g, dep * (.62 * np.exp(-d ** 2) + .38 * np.exp(-(d / 3.2) ** 2)))
+    return g
 
 
-def loft_back(sc, X, Y, Z, lean, H, head=True, w=1.0, n_ch=6, group='seats', name=None, wc=.60, shoulder=.232, base=.205, neck=.098, hh=.112, headh=.165):
-    """Seat back with an integral headrest. Origin at the hinge line; returns surface sampler for belts."""
-    hs = np.concatenate([np.linspace(-.02, H, 34), H + np.linspace(.010, headh, 20) if head else []]); rows = []; meta = []
-    cl, sl = math.cos(lean), math.sin(lean)
-    for h in hs:
-        t = np.clip(h / H, 0, 1)
-        hw = np.interp(t, [0, .25, .55, .80, .92, 1], [base, base + .012, shoulder, shoulder - .004, shoulder - .030, shoulder - .088]) * w
-        dep = np.interp(t, [0, .15, .5, .85, 1], [.050, .056, .052, .044, .036]); bol = np.interp(t, [0, .12, .5, .8, .95, 1], [.030, .046, .040, .026, .008, 0])
-        ch = smoothstep(.02, .10, t) * (1 - smoothstep(.86, .95, t))
-        if h > H:
-            q = (h - H) / headh
-            hw = np.interp(q, [0, .12, .30, .62, .86, 1], [shoulder - .088, neck, neck + .010, hh, hh - .012, hh - .048]); dep = np.interp(q, [0, .12, .35, .7, .9, 1], [.036, .030, .040, .044, .036, .014]); bol = np.interp(q, [0, .3, .7, 1], [0, .006, .010, 0]); ch = 0
-        curve = .020 * math.sin(np.clip(t, 0, 1) * PI) - .018 * (max(0, h - H) / headh) ** 1.2 * 0
-        lum = .016 * math.exp(-((t - .28) / .2) ** 2)
-        s = back_section(hw, dep, bol, ch, n_ch, hw * wc); y = s[:, 1] - curve + lum * (s[:, 1] > 0)
-        # lean: rotate about x at the hinge
-        rows.append(np.column_stack([X + s[:, 0], Y + y * cl - h * sl + (.050 if False else 0), Z + h * cl + y * sl])); meta.append((h, hw, dep))
-    P = np.array(rows)
-    return P
+def beside(line, k):
+    """The same line moved sideways by k."""
+    p = np.asarray(line, float); t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-12; return p + np.column_stack([-t[:, 1], t[:, 0]]) * k
 
 
-def split_loft(P, col_mask, flip=False):
-    """Two meshes from one closed loft: columns in the mask, and the rest."""
-    m = grid(P, cu=True, flip=flip); R, C = P.shape[:2]; F = []; k = 0; uv = m.uv.reshape(-1, 4, 2); a, b = [], []
-    for i, f in enumerate(m.f): (a if col_mask[i % C] else b).append(i)
-    pick = lambda ids: Mesh(m.v, [m.f[i] for i in ids], uv[ids].reshape(-1, 2))
-    return clean(pick(a)), clean(pick(b))
+class Pad:
+    """One upholstered face. H(a, b) is the height of the foam over the frame."""
+
+    def __init__(self, F, H, o=None, rho=None):
+        """o is the silhouette the foam rolls over to, with radius rho (a number or a function of position)."""
+        self.F, self.base, self.o = F, H, None if o is None else resample(ccw(o), .013); self.rho = rho if callable(rho) else (lambda a, b: np.full(np.shape(a), rho or 0.0))
+
+    def H(self, a, b):
+        a, b = np.asarray(a, float), np.asarray(b, float); h = self.base(a, b)
+        if self.o is None: return h
+        r = self.rho(a, b); d = np.minimum(edge_dist(np.column_stack([a, b]), [self.o]), r); return h - (r - np.sqrt(np.maximum(r * r - (r - d) ** 2, 0)))
+
+    def rim(self, k=.30):
+        """Where the flat panel hands over to the side wall."""
+        return inset(self.o, k * self.rho(self.o[:, 0], self.o[:, 1]))
+
+    def wall(self, seam, rows, look, dents=()):
+        """Carries the roll on round the edge, down a stitched seam at depth seam, then through rows of (outward, depth)."""
+        o = self.o; r = self.rho(o[:, 0], o[:, 1]); top = self.base(o[:, 0], o[:, 1]); P = []
+        for k in (.30, .20, .11, .04, 0): q = inset(o, k * r); P.append(np.column_stack([q, self.H(q[:, 0], q[:, 1]) if k == .30 else self.base(q[:, 0], q[:, 1]) * (k > 0) + top * (k == 0) - r * (1 - np.sqrt(max(0, 1 - (1 - k) ** 2)))]))
+        sm = seam if np.ndim(seam) else np.full(len(o), seam)
+        for e, z in [(0, r + (sm - r) * .50), (.0004, sm - .0085), (.0017, sm - .0048), (.0008, sm - .0020), (-.0030, sm), (.0008, sm + .0020), (.0017, sm + .0048), (.0004, sm + .0085)] + [(e, z(sm) if callable(z) else z) for e, z in rows]:
+            q = inset(o, -e)
+            for b0 in dents: q = q + (inset(q, .0030) - q) * np.exp(-((o[:, 1] - b0) / .0040) ** 2)[:, None]
+            P.append(np.column_stack([q, top - z]))
+        self.seam = np.column_stack([o, top - sm]); return orient_out(grid(np.array([self.F.pts(p) for p in P]), cu=True), look)
+
+    def pt(self, a, b, lift=0.0): return self.F.pts(np.column_stack([a, b, self.H(np.asarray(a, float), np.asarray(b, float)) + lift]))
+
+    def panel(self, mat, o, holes=(), seams=(), r=.0040, step=.018, skirt=.0040, look=None, hr=None):
+        o = ccw(o) if r == 0 else resample(ccw(o), min(step, .014)); holes = [resample(ccw(h), min(step, .014)) for h in holes]; ln = []
+        for q, dep, w in seams:
+            q = resample(q, min(step, .011), False); ln += clip(q, o, holes, .0040)
+            for k in (-1.7 * w, 1.7 * w): ln += clip(beside(q, k), o, holes, .0040)
+        rim = None if self.o is None or not len(seams) else self.rim(); fade = lambda P: 1 if rim is None else smoothstep(.0004, .0110, edge_dist(P, [rim]))          # seams die out where the side wall takes over, so the two always meet
+        fn = lambda a, b, k: self.F.pts(np.column_stack([a, b, self.H(a, b) - k - press(P := np.column_stack([a, b]), seams) * fade(P)])); m = pillow(o, fn, r, step, holes, skirt, 2, hr=hr, lines=ln); return mat, orient_to(m, look if look is not None else self.F.pt(0, .2, 3))
+
+    def thread(self, line, off=(-.0032, .0032), lift=.0006, L=.0036, gap=.0018, w=.0009):
+        """Rows of single stitches either side of a seam, as flat quads."""
+        V, F_, k = [], [], 0; p = resample(np.asarray(line, float), L + gap, False); t = np.diff(p, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); n = np.column_stack([-t[:, 1], t[:, 0]])
+        for o in off:
+            a = p[:-1] + n * o; b = a + t * L; q = np.concatenate([a - n * w / 2, b - n * w / 2, b + n * w / 2, a + n * w / 2]); P = self.pt(q[:, 0], q[:, 1], lift); m = len(a); V.append(P); F_ += [(k + i, k + m + i, k + 2 * m + i, k + 3 * m + i) for i in range(m)]; k += 4 * m
+        m = Mesh(np.vstack(V), F_); return 'stitch', orient_to(m, self.F.pt(0, .2, 3))
 
 
-def clean(m):
-    u = sorted({i for f in m.f for i in f}); r = {a: b for b, a in enumerate(u)}; return Mesh(m.v[u], [tuple(r[i] for i in f) for f in m.f], m.uv, m.mi)
+def clip(line, o, holes, m):
+    """Pieces of a polyline that stay inside the outline and clear of its edge."""
+    P = np.asarray(line, float); ok = inside(P, o) & (edge_dist(P, [o]) > m)
+    for h in holes: ok &= ~inside(P, h) & (edge_dist(P, [h]) > m)
+    out, cur = [], []
+    for p, k in zip(P, ok):
+        if k: cur.append(p)
+        else: out.append(cur) if len(cur) > 1 else None; cur = []
+    if len(cur) > 1: out.append(cur)
+    return [np.array(c) for c in out]
 
 
-def cushion(X, Y0, Y1, Z, hw, thick, bol, n_ch, wc=.60, front_drop=.030, rows=34, w_taper=.93):
-    """Seat cushion loft from the back (Y0) to the front edge (Y1)."""
-    out = []
-    ys = np.linspace(0, 1, rows)
-    for t in ys:
-        e = min(1, min(t / .10, (1 - t) / .13)); r = math.sqrt(max(0, 1 - (1 - e) ** 2)); r = .30 + .70 * r
-        W = hw * np.interp(t, [0, .5, 1], [w_taper, 1, .97]) * (.90 + .10 * r); s = back_section(W, thick * r, bol * np.interp(t, [0, .3, .8, 1], [.9, 1, .7, .2]), smoothstep(.10, .2, t) * (1 - smoothstep(.80, .92, t)), n_ch, W * wc, back_round=3.6)
-        y = Y0 + (Y1 - Y0) * t; z = Z - thick + s[:, 1] - front_drop * smoothstep(.62, 1.0, t) + .018 * smoothstep(.45, .85, t) - .012 * smoothstep(.35, 0, t)
-        out.append(np.column_stack([X + s[:, 0], np.full(NA, y), z]))
+def diamonds(o, holes, c, du=.050, dv=.037, dep=.0040, w=.0024):
+    """Two families of crossing stitch lines inside an outline."""
+    o = np.asarray(o); lo, hi = o.min(0) - .05, o.max(0) + .05; out = []; th = math.atan2(dv, du); step = du * math.sin(th)
+    for s in (1, -1):
+        d = np.array([math.cos(th), s * math.sin(th)]); n = np.array([-d[1], d[0]])
+        for k in range(-24, 25):
+            q = np.array(c) + n * k * step; L = np.array([q - d * .5, q + d * .5]); q = resample(L, .006, False); q = q[(q > lo).all(1) & (q < hi).all(1)]
+            if len(q) > 2: out += [(p, dep, w) for p in clip(q, o, holes, .003) if len(p) > 2]
+    return out
+
+
+def ushape(hw, top, r, bottom, open_down=True):
+    """Arch outline: straight sides, rounded corners at the far end, square at the near end."""
+    return round_poly([(-hw, bottom), (-hw, top), (hw, top), (hw, bottom)], [.001, r, r, .001], 9)
+
+
+def quilt(pad, band, core, zone, c, leaves, pleats, extra=(), step=.0125):
+    """The accent band with its diamonds and leaf seams, and the perforated centre with its pleats."""
+    dz = lambda ln: [(p, d, w) for q, d, w in ln for p in split_zone(q, zone, d, w)]; dm = dz(diamonds(band, [core], c)); lv = [(resample(spline(np.array(l), 6), .010, False), .0036, .0026) for l in leaves]
+    return [pad.panel('accent', band, [core], dm + lv + list(extra), .0035, step), pad.panel('perf', core, (), [(np.array(p), .0062, .0036) for p in pleats], .0045, .016)]
+
+
+def split_zone(q, zone, d, w):
+    P = np.asarray(q); ok = zone(P[:, 0], P[:, 1]); out, cur = [], []
+    for p, k in zip(P, ok):
+        if k: cur.append(p)
+        else: out.append(cur) if len(cur) > 2 else None; cur = []
+    if len(cur) > 2: out.append(cur)
+    return [np.array(c) for c in out]
+
+
+# ---------------------------------------------------------------- front seats
+_zc = pchip([0, .08, .20, .275, .310, .355, .41, .470, .510], [.392, .392, .402, .413, .432, .4560, .4600, .4500, .4380]); _zb = pchip([0, .10, .22, .31, .355, .41, .470, .510], [.420, .430, .441, .449, .4530, .4560, .4470, .4360])
+
+
+def cushion_h(a, b): k = smoothstep(.075, .150, np.abs(a)); return _zc(np.clip(b, 0, .51)) * (1 - k) + _zb(np.clip(b, 0, .51)) * k + .004 * smoothstep(.150, .200, np.abs(a))
+
+
+def seam_rows(sc_out, F, line, c, lift, keep, gap=.0050):
+    """Double row of stitches either side of a wall seam."""
+    keep = np.asarray(keep, bool); k0 = int(np.argmin(keep)) if not keep.all() else 0; q, ok = np.roll(line, -k0, 0), np.roll(keep, -k0); runs, cur = [], []
+    for p, g in zip(q, ok):
+        if g: cur.append(p)
+        else: runs.append(cur) if len(cur) > 3 else None; cur = []
+    if len(cur) > 3: runs.append(cur)
+    for q in runs:
+        for d in (-gap, gap): sc_out.append(('stitch', wall_thread(F, resample(np.array(q) + [0, 0, d], .0054, False), c)))
+
+
+def front_cushion(sc, X, s):
+    F = Frame((X, -.930, 0), (1, 0, 0), (0, 1, 0)); o = resample(round_poly([(-.2080, .012), (-.2140, .20), (-.2100, .5020), (.2100, .5020), (.2140, .20), (.2080, .012)], [.03, .2, .078, .078, .2, .03], 10), .013); p = Pad(F, cushion_h, o, lambda a, b: .0300 + .010 * smoothstep(.38, .47, b)); c = F.pt(0, .25, .36)
+    band = ushape(.1480, .3560, .046, .0140); core = ushape(.0860, .2780, .030, .0150); jn = [np.array([(sx * .1360, .3440), (sx * .1840, .3700), (sx * .2060, .3780)]) for sx in (-1, 1)]
+    out = [p.panel('leather', p.rim(), [band], [(j, .0040, .0026) for j in jn], 0, .024, hr=.0045)]
+    lv = [[(sx * .087, .235), (sx * .112, .222), (sx * .149, .165)] for sx in (-1, 1)] + [[(sx * .149, .250), (sx * .118, .180), (sx * .087, .150)] for sx in (-1, 1)] + [[(sx * .087, .110), (sx * .118, .085), (sx * .149, .030)] for sx in (-1, 1)]
+    out += quilt(p, band, core, lambda a, b: b > .235, (0, .318), lv, [[(-.070, y), (.070, y)] for y in (.215, .140, .065)])
+    out.append(('leather', p.wall(.0620, [(.0004, .078), (-.0002, .110), (-.0030, .142), (-.0110, .160), (-.0340, .165)], c))); seam_rows(out, F, p.seam, c, 0, p.seam[:, 1] > .03)
+    for m, g in out: sc.add('seats', m, g, 60)
+    base(sc, X, s)
+
+
+def wall_thread(F, q, c, L=.0036, w=.0009):
+    """Stitches on a side wall: q is (a, b, height) along the seam."""
+    P = F.pts(q); t = np.diff(P, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); up = F.n; out = P[:-1] - c; out -= up * (out @ up)[:, None]; out /= np.linalg.norm(out, axis=1, keepdims=True); a = P[:-1] + out * .0021; b = a + t * L; m = len(a)
+    V = np.concatenate([a - up * w / 2, b - up * w / 2, b + up * w / 2, a + up * w / 2]); return orient_out(Mesh(V, [(i, m + i, 2 * m + i, 3 * m + i) for i in range(m)]), c)
+
+
+def base(sc, X, s):
+    """Black drilled side plates on gold rails."""
+    for d in (-1, 1):
+        x = X + d * .1560; o = round_poly([(-.985, .075), (-.470, .075), (-.480, .205), (-.560, .275), (-.900, .270), (-.965, .330), (-1.010, .325), (-1.010, .150)], [.01, .02, .03, .04, .03, .02, .02, .02], 4); h = [circle(.020, 18) + [y, .150] for y in (-.86, -.77, -.68, -.59, -.53)] + [circle(.024, 18, .017) + [-.960, .235]]
+        for w, n in ((.0025, 1), (-.0025, -1)): V, T = cdt(resample(ccw(o), .02), [ccw(q) for q in h], .04); P = np.column_stack([np.full(len(V), x + w), V]); m = Mesh(P, T, V[T].reshape(-1, 2)); sc.add('seats', 'black2', orient_to(m, (x + n, -.7, .2)), 40)
+        sc.add('seats', 'gold', refine(box(.018, .480, .020, .003), .05).move(x, -.735, .035), 40); sc.add('seats', 'gold', join([box(.030, .060, .030, .004).move(x, y, .058) for y in (-.95, -.53)]), 40)
+    sc.add('seats', 'black2', refine(box(.300, .440, .020, .004), .06).move(X, -.720, .268), 40); sc.add('seats', 'steel', tube(np.array([(X - .10, -.500, .120), (X - .10, -.455, .108), (X + .10, -.455, .108), (X + .10, -.500, .120)]), .0055, 10), 60)
+    sc.add('seats', 'black', join([box(.012, .018, .078, .005, 3).rot('X', -24), tube(np.array([(-.010, 0, .032), (.010, 0, .032)]), .0095, 14)]).move(X + s * .2230, -1.010, .4900), 40)                    # recline lever
+
+
+_dc = pchip([0, .05, .15, .27, .36, .42, .47, .52, .575], [.012, .020, .026, .010, -.004, .000, .010, .014, .012]); _db = pchip([0, .035, .11, .19, .275, .345, .41, .465, .52, .575], [.046, .060, .070, .061, .034, .016, .020, .032, .034, .032])
+_hw = pchip([0, .06, .16, .28, .36, .44, .50, .575], [.2000, .2060, .2110, .2060, .2030, .2050, .2030, .1980]); _dr = pchip([-.02, .15, .30, .40, .50, .575], [-.0760, -.0740, -.0690, -.0680, -.0780, -.0780])
+
+
+def back_h(a, b): b = np.clip(b, 0, .575); k = smoothstep(.070, .140, np.abs(a)); return _dc(b) * (1 - k) + _db(b) * k
+
+
+def hinge(X, h): y, z, d = h; a = math.radians(d); return Frame((X, y, z), (-1, 0, 0), (0, -math.sin(a), math.cos(a)))
+
+
+def front_back(sc, X, s):
+    F = hinge(X, HINGE_F); rc = .036; b = np.linspace(.004, .572 - rc, 34); w = float(_hw(.55)); t = np.linspace(0, PI / 2, 9)[1:]
+    R = np.vstack([np.column_stack([_hw(b), b]), np.column_stack([w - rc + rc * np.cos(t), .572 - rc + rc * np.sin(t)])]); o = np.vstack([R, (R * [-1, 1])[::-1]])
+    p = Pad(F, back_h, None, lambda a, b_: np.full(np.shape(a), .0260)); p.o = ccw(dense_near(o, .013, .392)); c = F.pt(0, .28, -.02)
+    band = ushape(.1420, .3960, .048, .0060); band[:, 0] *= 1 - .07 * smoothstep(.0, .40, band[:, 1]); core = ushape(.0820, .3150, .030, .0070); core[:, 0] *= 1 - .06 * smoothstep(0, .31, core[:, 1])
+    side = [np.array([(sx * .124, .3800), (sx * .160, .3960), (sx * .205, .3920)]) for sx in (-1, 1)]; out = [p.panel('leather', p.rim(), [band], [(j, .0046, .0028) for j in side], 0, .022, hr=.0050)]
+    lv = [[(sx * .083, .270), (sx * .105, .255), (sx * .140, .200)] for sx in (-1, 1)] + [[(sx * .139, .285), (sx * .112, .215), (sx * .083, .185)] for sx in (-1, 1)] + [[(sx * .083, .130), (sx * .112, .105), (sx * .142, .045)] for sx in (-1, 1)]
+    out += quilt(p, band, core, lambda a, b_: b_ > .265, (0, .355), lv, [[(-.066, y), (.066, y)] for y in (.255, .190, .125, .060)])
+    T = back_h(p.o[:, 0], p.o[:, 1]) - _dr(p.o[:, 1]); out.append(('leather', p.wall(.0460, [(.0006, lambda q: q + (T - q) * .35), (.0004, lambda q: q + (T - q) * .72), (-.0020, T - .0100), (-.0060, T - .0030), (-.0120, T)], c, (.392,)))); seam_rows(out, F, p.seam, c, 0, p.seam[:, 1] > .03, .0055)
+    # back shell with two slanted pockets
+    P2 = Pad(F, lambda a, b_: -_dr(np.clip(b_, 0, .575)) + .004 * np.cos(np.clip(a / .19, -1, 1) * PI / 2)); Fr = Frame(F.o, -F.r, F.u); pb = Pad(Fr, P2.H); oi = inset(p.o, .0090) * [-1, 1]; pk = [np.array([(-.170, .355), (.010, .205), (.045, .120)]), np.array([(.170, .355), (.030, .238)]), np.array([(-.160, .200), (.0, .085), (.120, .050)])]
+    out.append(pb.panel('leather', oi, [], [(q_, .0075, .0038) for q_ in pk] + [(np.array([(-.19, .425), (.19, .425)]), .0045, .0028)], .0040, .026, .0130, look=F.pt(0, .2, -3)))
+    for m, g in out: sc.add('seats', m, g, 50)
+    # tag loop and hanger strap at the outboard shoulder
+    k = -s; g = F.sub(k * .2072, .4650, -.0130); T = Frame(g.o, -F.n * k * -1, F.u); sc.add('seats', 'black', box(.0100, .0340, .0022, .0006, 1).at(T, 0, 0, .0004), 40); sc.add('seats', 'blue', box(.0100, .0050, .0026, .0006, 1).at(T, 0, .0190, .0004), 40)
+    h = [F.pt(-k * u, v, w) for u, v, w in ((.150, .5450, -.0500), (.176, .5400, -.0700), (.192, .5000, -.0880), (.196, .4500, -.0900), (.188, .4080, -.0800), (.182, .3950, -.0660))]; sc.add('seats', 'leather', ribbon(resample(spline(np.array(h), 7), .012, False), F.n * .8 + F.r * .3, .0300, .0040), 60)
+    return F, p
+
+
+def dense_near(o, step, b0):
+    """Even sampling that also puts three points across the shoulder seam."""
+    o = resample(ccw(o), step); out = []
+    for i in range(len(o)):
+        a, b = o[i - 1], o[i]
+        for v in sorted((b0 - .0040, b0, b0 + .0040), reverse=b[1] < a[1]):
+            if (a[1] - v) * (b[1] - v) < 0: out.append(a + (b - a) * (v - a[1]) / (b[1] - a[1]))
+        out.append(b)
     return np.array(out)
 
 
-def piping(P, xf, R0=2, R1=-3, r=.0021, push=.0012):
-    """Cord along a constant column of a loft."""
-    c = col(xf); line = P[R0:R1, c]; mid = P[R0:R1].mean(1); d = line - mid; d /= np.linalg.norm(d, axis=1, keepdims=True)
-    return tube(resample(line + d * push, .012, False), r, 7)
+def back_thread(F, q, c, L=.0046, w=.0011):
+    P = F.pts(q); t = np.diff(P, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); up = F.n; out = P[:-1] - c; out -= up * (out @ up)[:, None]; out -= t * np.einsum('ij,ij->i', out, t)[:, None]; out /= np.linalg.norm(out, axis=1, keepdims=True); a = P[:-1] + out * .0008; b = a + t * L; m = len(a)
+    return orient_out(Mesh(np.concatenate([a - up * w / 2, b - up * w / 2, b + up * w / 2, a + up * w / 2]), [(i, m + i, 2 * m + i, 3 * m + i) for i in range(m)]), c)
 
 
-def seat_parts(P, wc_cols, N):
-    a = np.linspace(-PI / 2, 3 * PI / 2, N, endpoint=False); front = np.sin(a) > .05
-    return front
+def headrest(sc, F):
+    """Separate block: rounded front, double seam round each side panel."""
+    n = 72; ang = np.linspace(0, 2 * PI, n, endpoint=False); ca = np.sign(np.cos(ang)) * np.abs(np.cos(ang)) ** .42; sa = np.sign(np.sin(ang)) * np.abs(np.sin(ang)) ** .58; rows = []; S = np.concatenate([[.5660, .5668, .5690, .5740, .5820], np.linspace(.592, .680, 8), [.693, .7035, .7108, .7152, .7166]])
+    KS = [.566, .5672, .571, .578, .594, .64, .680, .700, .7105, .7155, .7166]; hw = pchip(KS, [.090, .112, .1240, .1300, .1335, .1330, .1270, .1180, .1040, .0800, .0400]); dp = pchip(KS, [.036, .049, .0560, .0610, .0640, .0645, .0600, .0520, .0410, .0270, .0120]); cy = pchip([.566, .60, .65, .69, .7166], [-.0280, -.0270, -.0280, -.0330, -.0380])
+    for v in S: x = hw(v) * ca; y = dp(v) * sa; y = y + (sa > 0) * .010 * (1 - (x / hw(v)) ** 2); rows.append(np.column_stack([x, np.full(n, v), y + cy(v)]))
+    P = np.array(rows); W = np.array([F.pts(r) for r in P]); c = F.pt(0, .62, -.03); side = np.abs(ca) > .905; sc.add('seats', 'leather', orient_out(closed_ends(W), c), 60)
+    for sx in (-1, 1):
+        for dx in (.1070, .1130):
+            up = [i for i in range(3, len(S) - 3)]; a0 = math.acos(min(1, (dx / .1305)) ** (1 / .42)); q = []
+            for sg in (1, -1):
+                col = [F.pts(np.array([[sx * dx * hw(v) / .1305, v, sg * dp(v) * abs(math.sin(a0)) ** .58 + (sg > 0) * .010 * (1 - (dx / .1305) ** 2) + cy(v)]]))[0] for v in np.linspace(.584, .690, 14)]; q += col if sg > 0 else col[::-1]
+            q = np.array(q); mid = F.pt(sx * dx * .985, .7085, float(cy(.7085))); q = spline(np.vstack([q[:14], [mid], q[14:]]), 5); d = q - c; d /= np.linalg.norm(d, axis=1, keepdims=True); q = resample(q + d * .0004, .0074, False); t = np.diff(q, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); a = q[:-1]; b = a + t * .0046; w = np.cross(t, d[0]); w = F.r * .00055; m = len(a)
+            sc.add('seats', 'stitch', orient_out(Mesh(np.concatenate([a - w, b - w, b + w, a + w]), [(i, m + i, 2 * m + i, 3 * m + i) for i in range(m)]), c), 50)
+    for u in (-.045, .045): sc.add('seats', 'steel', tube(np.array([F.pt(u, .540, -.030), F.pt(u, .575, -.030)]), .0055, 12), 60)
 
 
-def front_seat(sc, s):
-    X = s * .305; Z = SEAT_Z
-    # base pedestal
-    sc.add('seats', 'black2', refine(box(.36, .40, .16, .02, 3), .05).move(X, FRONT_Y + .045, .100), 40)
-    sc.add('seats', 'spruce', refine(box(.44, .46, .070, .025, 4), .05).move(X, FRONT_Y + .055, .205), 50)
-    C = cushion(X, FRONT_Y - .175, FRONT_Y + .335, Z, .246, .068, .034, 6); body = grid(C, cu=True) + ngon(C[0], True) + ngon(C[-1]); sc.add('seats', 'cognac', cabin.orient_out(body, tuple(C.reshape(-1, 3).mean(0))), 180)
-    for f in (.615, -.615): sc.add('seats', 'oat', piping(C, f, 3, -3, r=.0024), 180)
-    lean = math.radians(15); H = .580
-    P = loft_back(sc, X, FRONT_Y - .185, Z - .055, lean, H); Q = grid(P, cu=True) + ngon(P[0], True) + ngon(P[-1])
-    sc.add('seats', 'cognac', cabin.orient_out(Q, tuple(P.reshape(-1, 3).mean(0))), 180)
-    for f in (.615, -.615): sc.add('seats', 'oat', piping(P, f, 2, 32, r=.0024), 180)
-    # hard shell, map pocket and grab strap on the back face
-    cols = np.arange(-20, 21) % NA; ctr = P[3:33].mean(1, keepdims=True); S = P[3:33][:, cols]; d = S - ctr; d /= np.linalg.norm(d, axis=2, keepdims=True); sh = S + d * .0045
-    sc.add('seats', 'spruce', cabin.orient_out(grid(sh), tuple(P.reshape(-1, 3).mean(0))), 180); loop = np.vstack([sh[:, 0], sh[-1, 1:], sh[::-1][1:, -1], sh[0, ::-1][1:-1]]); sc.add('seats', 'brass', tube(resample(loop, .012), .0012, 6, closed=True), 180)
-    pk = S[2:15, 7:34] + d[2:15, 7:34] * (.012 + .012 * np.sin(np.linspace(0, PI, 13))[:, None, None]); sc.add('seats', 'cognac', cabin.orient_out(grid(pk), tuple(P.reshape(-1, 3).mean(0))), 180); sc.add('seats', 'oat', tube(resample(pk[-1], .01, False), .0020, 7), 180)
-    # recline lever and fore-aft bar
-    sc.add('seats', 'steel', tube(np.array([(X - s * .10, FRONT_Y + .325, .175), (X - s * .10, FRONT_Y + .345, .165), (X + s * .10, FRONT_Y + .345, .165), (X + s * .10, FRONT_Y + .325, .175)]), .0055, 10), 60)
-    sc.add('seats', 'black', box(.014, .075, .022, .006).move(X + s * .232, FRONT_Y - .125, .285), 40)
-    harness(sc, X, P, C)
-
-
-def along(P, col, r0, r1, lift, n=26):
-    ctr = P.mean(1); idx = np.linspace(r0, r1, n); c = col % P.shape[1]
-    line = np.array([np.interp(idx, np.arange(len(P)), P[:, c, k]) for k in range(3)]).T; m = np.array([np.interp(idx, np.arange(len(P)), ctr[:, k]) for k in range(3)]).T
-    d = line - m; d /= np.linalg.norm(d, axis=1, keepdims=True); return line + d * lift, d
-
-
-def harness(sc, X, P, C):
-    """4-point: two shoulder straps to a central buckle, two lap straps."""
-    bk = np.array([X, FRONT_Y + .010, SEAT_Z + .043])
+def harness(sc, F, p, X):
+    """Four-point belts: sleeved shoulder straps out from under the headrest, a silver lift-lever buckle at the lap."""
+    bk = np.array([X, -.8620, .4700])
     for s in (-1, 1):
-        # out of a slot below the headrest, down the back rest, round to the buckle
-        up, d = along(P, col(s * .43), 31.2, 9, .0085, 26); tail = up[-1]
-        slot = np.array([up[0] - d[0] * .016 + [0, 0, .004], up[0] - d[0] * .002 + [0, 0, .002]])
-        end = spline(np.vstack([tail, tail * .55 + (bk + [s * .016, -.055, .062]) * .45, bk + [s * .014, -.018, .012]]), 9)[1:]
-        path = resample(np.vstack([slot, up, end]), .012, False); path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
-        sc.add('belts', 'web', ribbon(path, (1, 0, 0), .046, .0022), 60)
-        g = Frame(up[0] - d[0] * .0075, (1, 0, 0), np.cross(d[0], (1, 0, 0))); sc.add('belts', 'black', bezel(rrect(.066, .020, .009), rrect(.052, .009, .004), .0045, .0014, -.006).at(g), 40)
-        j = Frame(up[13] + d[13] * .0014, (1, 0, 0), np.cross(d[13], (1, 0, 0))); sc.add('belts', 'steel', plate(rrect(.056, .026, .005), .0030, .0012).at(j), 40); sc.add('belts', 'web', plate(rrect(.046, .008, .001), .0006, 0).at(j, 0, 0, .0030), 40)
-        # lap strap
-        side = np.array([X + s * .225, FRONT_Y - .135, SEAT_Z - .035]); mid = np.array([X + s * .150, FRONT_Y - .060, SEAT_Z + .038])
-        lp = spline(np.vstack([side, mid, bk + [s * .045, -.004, .006], bk + [s * .020, 0, .002]]), 8); sc.add('belts', 'web', ribbon(resample(lp, .012, False), np.array([0, .75, -.6]), .046, .0022), 60)
-    b = Frame(bk, (1, 0, 0), (0, .80, .30)); sc.add('belts', 'black', plate(rrect(.056, .056, .014, 6), .015, .004, 3).at(b, 0, 0, -.004), 40); sc.add('belts', 'red', plate(rrect(.022, .016, .004), .0030, .0010).at(b, 0, 0, .0105), 40)
+        b = np.linspace(.545, .085, 24); a = np.interp(b, [.085, .30, .545], [.030, .054, .070]) * s; up = p.pt(a, b, .0060); start = np.array([F.pt(s * .070, .5730, -.0200), F.pt(s * .070, .5670, .0040)]); end = spline(np.vstack([up[-1], bk + [-s * .020, -.030, .036], bk + [-s * .012, -.004, .014]]), 8)[1:]
+        path = resample(np.vstack([start, up, end]), .013, False); path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4; sc.add('belts', 'web', ribbon(path, (1, 0, 0), .0460, .0022), 60); k = [i for i in range(len(path)) if .130 < (path[i] - F.o) @ F.u < .455]; q = path[k[0]:k[-1] + 1] + F.n * .0016
+        T = np.gradient(q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); S = np.cross(T, F.n); S /= np.linalg.norm(S, axis=1, keepdims=True); N = np.cross(S, T); an = np.linspace(0, 2 * PI, 18, endpoint=False); e = np.sin(np.linspace(0, PI, len(q))) ** .12
+        R = np.array([q[i] + S[i] * (.0310 * e[i] * np.sign(np.cos(an)) * np.abs(np.cos(an)) ** .45)[:, None] + N[i] * (.0056 * e[i] * np.sign(np.sin(an)) * np.abs(np.sin(an)) ** .6)[:, None] for i in range(len(q))]); sc.add('belts', 'grip', orient_out(closed_ends(R), tuple(q.mean(0))), 60)
+        lp = spline(np.array([(X + s * .2080, -.9150, .3450), (X + s * .1960, -.9050, .4350), (X + s * .1480, -.8850, .4700), (X + s * .0700, -.8640, .4640), bk + [s * .0250, 0, .0020]]), 8); sc.add('belts', 'web', ribbon(resample(lp, .012, False), (0, .85, -.45), .0460, .0022), 60)
+    f = Frame(bk, (1, 0, 0), (0, .88, .48)); sc.add('belts', 'steel', plate(rrect(.0560, .0580, .0070, 4), .0090, .0026, 3).at(f), 40); lid = prism([(-.0270, .0), (.0300, .0), (.0320, .0050), (.0160, .0110), (-.0240, .0090)], .0480, .0022, 3); sc.add('belts', 'steel', lid.at(f, 0, .0020, .0090), 40)
+    sc.add('belts', 'black', box(.0220, .0640, .0140, .0040, 3).at(f, 0, -.0560, .0040), 40); sc.add('belts', 'steel', box(.0300, .0100, .0060, .0020, 2).at(f, 0, .0330, .0100), 40)
+
+
+# ---------------------------------------------------------------- rear bench
+# Heights over the hinge plane, measured in the cutaway view and two photographs of real airplanes: a full lumbar roll, a crease, and a headrest that leans forward over it.
+_B = [-.03, .06, .12, .19, .26, .32, .40, .470, .505, .517, .522, .531, .546, .568, .62, .66, .70, .735, .778]
+_rc = pchip(_B, [.046, .054, .056, .052, .042, .032, .026, .018, .011, .006, .020, .038, .053, .063, .070, .067, .058, .043, .024]); _rb = pchip(_B, [.052, .066, .068, .063, .055, .046, .036, .022, .012, .006, .021, .040, .056, .067, .075, .072, .063, .048, .029])
+_rr = pchip([-.03, .20, .35, .43, .48, .52, .56, .62, .70, .780], [-.030, -.032, -.036, -.054, -.066, -.062, -.034, -.012, -.022, -.040])
+_qz = pchip([0, .12, .24, .29, .335, .40, .445], [.342, .356, .376, .392, .4080, .4040, .3880]); _qb = pchip([0, .12, .24, .335, .40, .445], [.350, .372, .394, .4070, .4030, .3880])
+CL, CR = -.2980, .2740                                       # middles of the two outer seats: not quite symmetrical, the left part is the wide one
+
+
+def pair_k(a): a = np.asarray(a, float); return smoothstep(.075, .150, np.minimum(np.abs(a - CL), np.abs(a - CR)))
+def back_n(x, b):
+    """Height of the backrests: x across the cabin, b up the back. The wide headrest sits further back towards its shelf."""
+    b = np.clip(b, -.03, .778); k = pair_k(x); return _rc(b) * (1 - k) + _rb(b) * k - .020 * smoothstep(.530, .570, b) * smoothstep(-.300, -.120, x) * (np.asarray(x) < .095)
+def rear_face(x, b): return float(back_n(np.float64(x), b))
+def leaf(cx, q): return [[(cx + sx * a, b) for a, b in l] for sx in (-1, 1) for l in q]
 
 
 def rear(sc):
-    Z = SEAT_Z - .010; lean = math.radians(20)
-    sc.add('seats', 'spruce', refine(box(1.03, .42, .22, .02, 3), .05).move(0, REAR_Y + .035, .120), 40)
-    C = cushion(0, REAR_Y - .200, REAR_Y + .290, Z, .520, .070, .020, 14, wc=.62, w_taper=.955); sc.add('seats', 'cognac', cabin.orient_out(grid(C, cu=True) + ngon(C[0], True) + ngon(C[-1]), tuple(C.reshape(-1, 3).mean(0))), 180)
-    # backs hinge forward: 60 % on the left, 40 % on the right
-    for nm, X, w, n, hx in (('bk_rear_l', -.199, 1.40, 8, (-.165, .145)), ('bk_rear_r', .313, .905, 5, (.0,))):
-        hinge = Frame((X, REAR_Y - .195, Z - .045), (1, 0, 0), (0, 0, 1)); base = .216 if nm[-1] == 'l' else .218
-        P = loft_back(sc, 0, 0, 0, lean, .500, head=False, w=w, n_ch=n, wc=.61, shoulder=.214, base=.214)
-        tc = tuple(P.reshape(-1, 3).mean(0)); parts = [('cognac', cabin.orient_out(grid(P, cu=True) + ngon(P[0], True) + ngon(P[-1]), tc))]
-        for xf in (.62, -.62): parts.append(('oat', piping(P, xf, 2, -4, r=.0024)))
-        for h in (hx if nm[-1] == 'l' else (0,)):
-            pad = []
-            for t in np.linspace(0, 1, 18):
-                e = math.sqrt(max(0, 1 - abs(2 * t - 1) ** 3.0)); e = max(e, .22); g = back_section(.112 * (.80 + .20 * e), .040 * e, .008 * e, 0, 0, .1); hh = .540 + .128 * t
-                pad.append(np.column_stack([h + g[:, 0], g[:, 1] * math.cos(lean) - hh * math.sin(lean) + .012, hh * math.cos(lean) + g[:, 1] * math.sin(lean)]))
-            pad = np.array(pad); tq = tuple(pad.reshape(-1, 3).mean(0))
-            parts.append(('cognac', cabin.orient_out(grid(pad, cu=True) + ngon(pad[0], True) + ngon(pad[-1]), tq)))
-            for xf in (.60, -.60): parts.append(('oat', piping(pad, xf, 1, -1, .0018)))
-            for u in (-.045, .045): parts.append(('steel', tube(np.array([(h + u, -z * math.sin(lean) + .004, z * math.cos(lean)) for z in (.470, .560)]), .0052, 12)))
-        # blender axes -> frame axes (u=x, v=z, w=-y)
-        conv = lambda m: Mesh(np.column_stack([m.v[:, 0], m.v[:, 2], -m.v[:, 1]]), m.f, m.uv, m.mi)
-        sc.move(nm, hinge, [(a, conv(b)) for a, b in parts], sharp=180, kind='fold')
-        # release loop
-        sc.add('belts', 'red', ribbon(spline([(X + (.18 if nm[-1] == 'l' else .12), REAR_Y - .455, .820), (X + (.18 if nm[-1] == 'l' else .12), REAR_Y - .470, .845), (X + (.18 if nm[-1] == 'l' else .12), REAR_Y - .485, .820)], 6), (1, 0, 0), .018, .0016), 60) if False else None
-    # 3-point belts and buckles: seat centre, side of the shoulder strap, then x of guide, chest, ribs, buckle and lap belt points
-    for x, s, ax, cx, rx, hx, lx in ((-.405, -1, -.470, -.448, -.398, -.272, (-.520, -.478, -.392)), (-.085, 1, .080, .015, -.065, -.220, (.100, .035, -.085)), (.315, 1, .480, .415, .335, .150, (.500, .435, .315))):
-        a = np.array([ax, REAR_Y - .420, Z + .470]); hip = np.array([hx, REAR_Y - .080, Z + .010]); m1 = np.array([cx, REAR_Y - .260, Z + .400]); m2 = np.array([rx, REAR_Y - .130, Z + .220])
-        sc.add('belts', 'web', ribbon(resample(spline([a + [0, -.03, .02], a, m1, m2, hip + [0, .012, .035]], 9), .013, False), (1, 0, .15 * s), .046, .0022), 60)
-        sc.add('belts', 'web', ribbon(resample(spline([(lx[0], REAR_Y - .165, Z - .010), (lx[1], REAR_Y - .050, Z + .020), (lx[2], REAR_Y + .000, Z + .026), hip + [0, .030, .020]], 9), .013, False), (0, .8, -.4), .046, .0022), 60)
-        gd = a + [0, -.004, .012]; sc.add('belts', 'black', box(.066, .016, .020, .006, 3).move(*gd), 40)
-        if abs(x) > .2: sc.add('belts', 'web', ribbon(resample(spline([gd, gd + [s * .05, -.045, .0], gd + [s * .085, -.09, -.05]], 6), .013, False), (1, .4, 0), .046, .0022), 60)
-        else: sc.add('belts', 'web', ribbon(resample(spline([gd, gd + [0, -.07, .02], gd + [0, -.20, -.13], gd + [0, -.24, -.45]], 6), .013, False), (1, 0, 0), .046, .0022), 60)
-        b = Frame(hip + [0, .035, .030], (1, 0, 0), (0, .9, .45)); sc.add('belts', 'black', plate(rrect(.034, .054, .008), .014, .004, 3).at(b), 40); sc.add('belts', 'red', plate(rrect(.024, .014, .004), .003, .001).at(b, 0, .012, .0135), 40)
+    """One bench cushion under a backrest that is split 60/40. Headrests are part of the backs and draw in towards the top; the wide one steps down to a shelf by the split."""
+    y0 = -1.7350; ys = .3350
+    # cushion: a single piece with a quilted arch for each outer seat
+    F = Frame((0, y0, 0), (1, 0, 0), (0, 1, 0)); H = lambda a, b: (lambda k: _qz(np.clip(b, 0, .445)) * (1 - k) + _qb(np.clip(b, 0, .445)) * k)(pair_k(a)); o = resample(ccw(round_poly([(.4980, .004), (.4980, .4400), (-.4980, .4400), (-.4980, .004)], [.02, .044, .044, .02], 9)), .013); p = Pad(F, H, o, .0170); c = F.pt(0, .2, .30)
+    bands = [ushape(.1600, .3480, .046, .0060) + [cx, 0] for cx in (CL, CR)]; cores = [ushape(.0960, .2830, .032, .0070) + [cx, 0] for cx in (CL, CR)]
+    jn = [np.array([(CL + .1560, ys), (CR - .1560, ys)])] + [np.array([(cx + s * .1500, .3330), (cx + s * .1760, .3560), (s * .4860, .3780)]) for cx, s in ((CL, -1), (CR, 1))]
+    out = [p.panel('leather', p.rim(), bands, [(j, .0042, .0027) for j in jn], 0, .026, hr=.0045)]
+    for cx, bn, co in zip((CL, CR), bands, cores): out += quilt(p, bn, co, lambda a, b: b > .230, (cx, .314), leaf(cx, ([(.097, .235), (.124, .220), (.161, .165)], [(.161, .250), (.130, .180), (.097, .150)], [(.097, .110), (.130, .085), (.161, .028)])), [[(cx - .074, y), (cx + .074, y)] for y in (.199, .110, .030)])
+    out.append(('leather', p.wall(.0270, [(.0002, .070), (-.0004, .115), (-.0050, .150), (-.0200, .168)], c))); seam_rows(out, F, p.seam, c, 0, p.seam[:, 1] > .03)
+    for m, g in out: sc.add('seats', m, g, 60)
+    # backs, folding forward about their hinge
+    B = hinge(0, HINGE_R)
+    for nm, (cx, e0, e1) in {'l': (CL, SPLIT - .002, -.5040), 'r': (CR, SPLIT + .002, .4900)}.items():
+        BH = lambda a, b: back_n(-np.asarray(a, float), b); s = np.sign(cx); w = abs(e1)
+        top = [(.0880, .7460), (.1650, .7640), (.2400, .7660), (.3140, .7590), (.3800, .7420), (.4030, .640), (.4300, .570), (.4380, .528)] if nm == 'l' else [(.1140, .7320), (.1450, .7460), (.2080, .7510), (.3200, .7440), (.3920, .7210), (.4180, .640), (.4400, .560), (.4420, .528)]
+        low = [(.4860, .5160), (.5000, .486), (.5000, .400), (.5040, .270), (.5020, .140), (.4950, -.018)]; tr = [.030, .10, .10, .10, .040, .10, .03, .006]; lr = [.016, .05, .10, .15, .15, .02]
+        inn = ([(-e0, -.018), (-e0, .6280), (.0650, .6350)], [.012, .040, .028]) if nm == 'l' else ([(e0, -.018), (e0, .5900)], [.012, .06])
+        pts = inn[0] + top + [(q - (0 if nm == 'l' else .014), v) for q, v in low]; er = inn[1] + tr + lr; sg = 1 if nm == 'l' else -1; o = resample(ccw(round_poly([(sg * q, v) for q, v in pts], er, 7)), .012)
+        def zone(a, b):                                       # which part of the rim a point is on: 1 over the top of the headrest, 1 down the outboard side of the back
+            u = np.asarray(a, float) * sg; b = np.asarray(b, float); low = (u < .080) if nm == 'l' else np.zeros(np.shape(u), bool); return np.where(low, 0, smoothstep(.708, .736, b)), smoothstep(.38, .46, u) * smoothstep(.520, .470, b)
+        def rho(a, b): t, r = zone(a, b); return .0130 + .0250 * t + .0170 * r - .0030 * smoothstep(.030, .010, np.abs(np.asarray(a) + SPLIT))
+        p = Pad(B, BH, o, rho); band = ushape(.1600, .4150, .050, -.0160) + [-cx, 0]; core = ushape(.0960, .3200, .032, -.0150) + [-cx, 0]; full = np.array([(-.115 if nm == 'l' else -.090, .517), (sg * .60, .517)])
+        sm = [(full, .0090, .0050)] + [(np.array([(-cx + q * .1480, .3980), (-cx + q * .1760, .4260), (-cx + q * .2150, .4440)]), .0044, .0028) for q in ((1, -1) if nm == 'r' else (1,))]
+        if nm == 'l': sm.append((spline(np.array([(-.0960, .4410), (-.030, .4410), (.0500, .4390), (.1050, .4220), (.1420, .3850)]), 6), .0046, .0028))
+        out = [p.panel('leather', p.rim(), [band], sm, 0, .024, hr=.0050)]; out += quilt(p, band, core, lambda a, b: b > .285, (-cx, .368), leaf(-cx, ([(.097, .290), (.120, .270), (.161, .212)], [(.161, .305), (.127, .232), (.097, .200)], [(.097, .142), (.127, .114), (.161, .045)])), [[(-cx - .081, y), (-cx + .081, y)] for y in (.260, .187, .075)])
+        ce = B.pt(-(e0 + e1) / 2, .36, -.02); T = BH(p.o[:, 0], p.o[:, 1]) - _rr(p.o[:, 1]); t_, r_ = zone(p.o[:, 0], p.o[:, 1]); q = p.o[:, 1]
+        out.append(('leather', p.wall(np.minimum(.0240 + (T - .0400) * t_ + .0100 * r_, T * .80), [(.0003, lambda q: q + (T - q) * .35), (.0002, lambda q: q + (T - q) * .72), (-.0030, T - .0060), (-.0070, T - .0020), (-.0120, T)], ce))); q = p.seam; seam_rows(out, B, q, ce, 0, (q[:, 1] > .01) & (t_ < .5) & ~((np.abs(q[:, 0] + SPLIT) < .02) & (q[:, 1] < .56)), .0050); o = p.o
+        Bi = Frame(B.o, -B.r, B.u); pb = Pad(Bi, lambda a, b: -_rr(np.clip(b, -.03, .778))); out.append(('lining', pb.panel('leather', inset(o, .0090) * [-1, 1], [], [], .0040, .045, look=B.pt(0, .2, -3))[1]))
+        hf = Frame((cx, y0, .3600), (1, 0, 0), (0, 0, 1)); conv = lambda m: Mesh(np.column_stack([m.v[:, 0] - hf.o[0], m.v[:, 2] - hf.o[2], -(m.v[:, 1] - hf.o[1])]), m.f, m.uv, m.mi); parts = [(m, conv(g)) for m, g in out]
+        if nm == 'l':
+            sl = (rear_face(-SLOT_[0], SLOT_[1] + .014) - rear_face(-SLOT_[0], SLOT_[1] - .014)) / .028; tv = B.u + B.n * sl; tv /= np.linalg.norm(tv); e = Frame(B.pt(SLOT_[0], SLOT_[1], rear_face(-SLOT_[0], SLOT_[1]) + .0016), B.r * math.cos(.42) - tv * math.sin(.42), tv * math.cos(.42) + B.r * math.sin(.42)); ov = lambda k, z: np.column_stack([circle(.0430 - k, 40, .0175 - k), np.full(40, z)]); parts.append(('gloss', conv(orient_to(grid(np.array([ov(k, z) for k, z in ((0, -.006), (0, .0012), (.0016, .0034), (.0044, .0030), (.0066, .0004), (.0074, -.012))]), cu=True).at(e), e.pt(0, 0, 1))))); parts.append(('rubber', conv(plate(circle(.0372, 40, .0116), .0004, 0).at(e, 0, 0, .0012))))
+        sc.move('bk_rear_' + nm, hf, parts, sharp=50, kind='fold')
+    sc.add('seats', 'lining', refine(box(.970, .360, .200, .012, 2), .06).move(0, y0 + .200, .115), 40); rear_belts(sc)
+
+
+SLOT_ = (.1780, .5900)                                        # where the middle belt leaves the wide backrest
+
+
+def rear_belts(sc):
+    """Three-point belts with red-button buckles. The outer ones come over the shoulders through black guides, the middle one out of the oval in the wide backrest."""
+    B = hinge(0, HINGE_R); P = lambda u, b, d: B.pt(u, b, d); on = lambda u, b, lift=.008: P(u, b, rear_face(-u, b) + lift)
+    def buckle(at, up):
+        up = np.array(up, float) / np.linalg.norm(up); n = np.array([0, .86, .50]); n = n - up * (n @ up); n /= np.linalg.norm(n); f = Frame(at, np.cross(up, n), up); sc.add('belts', 'black', plate(rrect(.0360, .0600, .0070), .0150, .0040, 3).at(f), 40); sc.add('belts', 'red', plate(rrect(.0300, .0120, .0030), .0030, .0010).at(f, 0, .0220, .0142), 40)
+        sc.add('belts', 'black2', plate(rrect(.0440, .0290, .0050), .0120, .0030, 3).at(f, 0, .0480, .0016), 40); sc.add('belts', 'web', ribbon(np.array([f.pt(0, -.026, .005), f.pt(0, -.055, .002), f.pt(0, -.085, -.010)]), f.r, .0240, .0030), 60); return f
+    def taut(a, b, n=26):
+        """Straight strap from a to b, resting on the backrest where that stands in the way."""
+        q = a + (b - a) * np.linspace(0, 1, n)[:, None]; u, v, w = ((q - B.o) @ B.r, (q - B.o) @ B.u, (q - B.o) @ B.n); f = np.array([rear_face(-i, j) + .009 for i, j in zip(u, v)]); f = np.where(v < -.005, -1, f)
+        w = np.maximum(w, f); [w.__setitem__(slice(1, -1), np.maximum((w[:-2] + 2 * w[1:-1] + w[2:]) / 4, f[1:-1])) for _ in range(12)]; return B.o + B.r * u[:, None] + B.u * v[:, None] + B.n * w[:, None]
+    for s, u0, hx, bx in ((1, .4560, -.2100, -.1400), (-1, .4600, .2700, .2050)):
+        hip = np.array([hx, -1.6500, .4020]); f = buckle(hip, (hx - bx, .010, .032)); top = f.pt(0, .0580, .0080)
+        path = np.vstack([spline(np.array([P(s * (u0 + .012), .6320, -.050), P(s * (u0 + .008), .6150, .000), P(s * (u0 - .004), .5800, .062), P(s * (u0 - .026), .5250, .076)]), 7), taut(P(s * (u0 - .026), .5250, .076), top)[1:]]); sc.add('belts', 'web', ribbon(resample(path, .013, False), (1, 0, .10 * s), .0460, .0022), 60)
+        lap = spline(np.array([top, on(s * (abs(hx) + .110) * 1.0, .0250, .030), on(s * (abs(hx) + .190), .0120, .022), (-s * .4980, -1.7000, .3560)]), 9); sc.add('belts', 'web', ribbon(resample(lap, .013, False), (0, -.60, .80), .0460, .0022), 60)
+        g = Frame(P(s * (u0 + .010), .6260, -.036), (1, 0, 0), B.u); sc.add('belts', 'black', bezel(rrect(.066, .024, .008), rrect(.050, .010, .004), .0080, .0018, -.006).at(g, 0, 0, .002), 40)
+        a = np.array([-s * .400, -2.560, .900]); sc.add('belts', 'web', ribbon(resample(np.array([P(s * (u0 + .012), .6320, -.050), P(s * u0, .6500, -.110), a]), .03, False), (.2, 0, 1), .0460, .0022), 60); sc.add('belts', 'black', box(.050, .020, .070, .006).move(*a), 40)
+    hip = np.array([-.0220, -1.6480, .4000]); f = buckle(hip, (-.045, .000, .075)); top = f.pt(0, .0580, .0080); u, v = SLOT_
+    path = np.vstack([spline(np.array([on(u, v, -.016), on(u - .001, v - .010, .0060), on(u - .006, v - .040, .016), on(.1600, .5000, .040)]), 7), taut(on(.1600, .5000, .040), top)[1:]]); sc.add('belts', 'web', ribbon(resample(path, .013, False), (-1, 0, .20), .0460, .0022), 60)
+    lap = spline(np.array([top, f.pt(-.030, .040, .004), (-.0700, -1.6720, .3900), (-.1050, -1.6950, .3620)]), 8); sc.add('belts', 'web', ribbon(resample(lap, .012, False), (0, -.60, .80), .0460, .0022), 60)
 
 
 def build(sc):
-    for s in (-1, 1): front_seat(sc, s)
+    for s in (-1, 1): X = s * FX; front_cushion(sc, X, s); F, p = front_back(sc, X, s); headrest(sc, F); harness(sc, F, p, X)
     rear(sc)

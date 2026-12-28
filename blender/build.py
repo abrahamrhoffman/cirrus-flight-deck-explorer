@@ -9,7 +9,7 @@ from labels import Labels
 
 def add_labels(sc, M, made):
     if not sc.labels.items: return
-    png = os.path.join(mats.TEX, 'legends.png'); owners = {id(i): o for o, v in getattr(sc, 'lids', {}).items() for i in v}; ms = sc.labels.bake(png, owners)
+    png = os.path.join(mats.TEX, 'legends.png'); owners = {id(i): o for o, v in sc.lids.items() for i in v}; ms = sc.labels.bake(png, owners)
     mt = bpy.data.materials.new('legend'); mt.use_nodes = True; nt = mt.node_tree
     b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); t = nt.nodes.new('ShaderNodeTexImage')
     im = bpy.data.images.load(png); im.alpha_mode = 'CHANNEL_PACKED'; t.image = im
@@ -26,21 +26,13 @@ def add_labels(sc, M, made):
             ob = geo.obj('lg_' + own, m, [mt], None); bpy.context.scene.collection.objects.link(ob); ob.parent = made[own]
 
 
-def add_lid_legends(sc, M, made):
-    """Legends that ride on a hinged lid get their own small atlas and move with it (lid legends)."""
-    for owner, items in (('ln_fuel', getattr(sc, 'lid_labels', None)), ('cv_caps', getattr(sc, 'caps_labels', None))):
-        if not items: continue
-        for it in items: sc.labels.add(it[0], it[1], it[2], it[3], it[4], it[5])
-        sc.lids = getattr(sc, 'lids', {}); sc.lids[owner] = [i for i in sc.labels.items[-len(items):]]
-
-
 def build(parts=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats.make_textures(); M = mats.make_materials(); sc = geo.Scene(M); sc.labels = Labels()
     import importlib
     for nm in parts or ['cabin', 'panel', 'console', 'seats', 'overhead']:
         importlib.import_module(nm).build(sc)
-    made = sc.build(); add_lid_legends(sc, M, made); add_labels(sc, M, made)
+    made = sc.build(); add_labels(sc, M, made)
     return sc, made
 
 

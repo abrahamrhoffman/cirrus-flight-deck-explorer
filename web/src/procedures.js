@@ -10,7 +10,7 @@ export const GUIDES = [
     { t: 'Wait for the primary display', c: 'Primary display', r: 'CHECK', zone: 'pfd', ok: (S) => S.el.boot.pfd >= 1, why: 'It runs from two separate feeds, so losing one does not lose the display.' },
     { t: 'Turn on BAT 1', c: 'BAT 1', r: 'ON', zone: 'switches', ...on('bat1'), why: 'BAT 1 feeds every bus. The multifunction display joins in, and the autopilot has power.' },
     { t: 'Check fuel on the right display', c: 'Fuel quantity', r: 'CHECK', zone: 'mfd', ok: (S, U) => S.el.boot.mfd >= 1 && U.dwell > 2.5, why: 'Each tank holds 46 usable gallons. The bar turns yellow below 14.' },
-    { t: 'Open the electrical page', c: 'Electrical page', r: 'VIEW', zone: 'touch', id: 'screen_gtc1', hint: 'On touch controller 1: Systems, then Electrical.', ok: (S, U) => U.D.mfd.page === 'elec', go: (S, U) => (U.D.mfd.page = 'elec'), why: 'It draws the power network live: sources at the top, buses below, what they feed at the bottom.' },
+    { t: 'Open the electrical page', c: 'Electrical page', r: 'VIEW', zone: 'touch', id: 'screen_gtc1', hint: 'On touch controller 1: Aircraft Systems, then Electrical.', ok: (S, U) => U.D.mfd.page === 'elec', go: (S, U) => { U.D.mfd.page = 'elec'; U.D.mfd.full = 1; }, why: 'It draws the power network live: sources at the top, buses below, what they feed at the bottom.' },
   ] },
   { key: 'start', name: 'Start the engine', at: 'cold', blurb: 'From batteries to 1,000 rpm.', pre: (S) => { S.sw.bat1 = S.sw.bat2 = 1; }, steps: [
     { t: 'Set the engine knob to BOTH', c: 'Engine knob', r: 'BOTH', zone: 'engine', id: 'kn_engine', ok: (S) => S.kn.engine === 3, go: (S) => (S.kn.engine = 3), why: 'It selects the magnetos. The starter only works in BOTH.' },
@@ -39,7 +39,7 @@ export const GUIDES = [
   { key: 'takeoff', name: 'Take off', at: 'runway', blurb: 'Lined up, flaps 50, ready to go.', steps: [
     { t: 'Press TO/GA on the power lever', c: 'TO/GA', r: 'PRESS', zone: 'levers', id: 'bt_toga', ok: (S) => S.ap.ver === 'TO' || !S.ac.ground, go: (S, U) => U.key('toga'), why: 'The flight director shows a climb attitude to fly after liftoff.' },
     { t: 'Power lever to MAX', c: 'Power', r: 'MAX', zone: 'levers', id: 'lv_power', ok: (S) => S.lv.power > 0.97, go: (S) => (S.lv.power = 1), why: 'Expect 2,500 rpm and about 36 inches.' },
-    { t: 'At 78 knots, ease the stick back', c: 'Rotate', r: '77 TO 80 KIAS', zone: 'fly', id: 'st_l', ok: (S) => !S.ac.ground, go: (S) => { S.auto = { rotate: 1 }; }, why: 'Drag the side stick towards you, or hold the down arrow key. Aim for the flight director.', thumb: 'Pull the thumb stick down gently and aim for the flight director.' },
+    { t: 'At 78 knots, ease the yoke back', c: 'Rotate', r: '77 TO 80 KIAS', zone: 'fly', id: 'st_l', ok: (S) => !S.ac.ground, go: (S) => { S.auto = { rotate: 1 }; }, why: 'Drag the side yoke towards you, or hold the down arrow key. Aim for the flight director.', thumb: 'Pull the thumb stick down gently and aim for the flight director.' },
     { t: 'Flaps up above 90 knots', c: 'Flaps', r: 'UP ABOVE 90', zone: 'climate', id: 'lv_flaps', ok: (S) => S.flapPos === 0 && !S.ac.ground, go: (S) => (S.lv.flaps = 0), why: 'The flaps refuse to retract below 74 knots.' },
     { t: 'Turn the autopilot on', c: 'Autopilot', r: 'ON ABOVE 400 FT', zone: 'autopilot', id: 'key_ap', ok: (S) => !!S.ap.on, go: (S, U) => { if (S.ac.agl > 380) U.key('ap'); else S.auto = { ap: 1, hold: 1 }; }, why: 'Minimum height after takeoff is 400 feet.' },
     { t: 'Climb at 120 with FLC', c: 'FLC', r: 'PRESS', zone: 'autopilot', id: 'key_flc', ok: (S) => ['FLC', 'ALTS', 'ALT'].includes(S.ap.ver), go: (S, U) => { U.key('flc'); S.ap.iasRef = 120; }, why: 'Holds airspeed with pitch and levels off at the selected altitude.' },
@@ -54,7 +54,7 @@ export const GUIDES = [
     { t: 'Watch it level at 6,500', c: 'Level-off', r: 'CHECK', zone: 'pfd', ok: (S) => S.ap.ver === 'ALT' && Math.abs(S.ac.ind - S.ap.altSel) < 60, go: (S) => (S.rate = 4), why: 'ALTS turns green as it captures, then ALT holds.' },
     { t: 'Press NAV to rejoin the route', c: 'NAV', r: 'PRESS', zone: 'autopilot', id: 'key_nav', ok: (S) => S.ap.lat === 'GPS' || S.ap.latArm === 'GPS', go: (S, U) => U.key('nav'), pre: (S) => (S.rate = 1), why: 'Far from the line it arms first and turns when it gets close.' },
     { t: 'Press LVL', c: 'LVL', r: 'PRESS', zone: 'autopilot', id: 'key_lvl', ok: (S) => S.ap.lat === 'LVL', go: (S, U) => U.key('lvl'), why: 'The blue button levels wings and nose from almost any attitude.' },
-    { t: 'Disconnect on the side stick', c: 'AP DISC', r: 'PRESS', zone: 'stick', id: 'bt_apdisc_l', ok: (S) => !S.ap.on, go: (S, U) => U.disc(), why: 'The red button also cancels emergency autoland and pauses envelope protection.' },
+    { t: 'Disconnect on the side yoke', c: 'AP DISC', r: 'PRESS', zone: 'stick', id: 'bt_apdisc_l', ok: (S) => !S.ap.on, go: (S, U) => U.disc(), why: 'The red button also cancels emergency autoland and pauses envelope protection.' },
   ] },
   { key: 'lean', name: 'Lean for cruise', at: 'cruise', blurb: 'Bring fuel flow to the cyan target.', pre: (S) => { S.lv.mixture = 1; S.lv.power = 0.92; }, steps: [
     { t: 'Set power to 30.5 inches or less', c: 'Manifold pressure', r: '30.5 IN MAX', zone: 'levers', id: 'lv_power', ok: (S) => S.lv.power < 0.77 && S.eng.map <= 30.7 && S.eng.pct > 50, go: (S) => (S.lv.power = 0.748), why: 'The cyan target only appears at a power where lean of peak is allowed.' },
@@ -73,7 +73,7 @@ export const GUIDES = [
     { t: 'Push both breakers back in', c: 'Breakers', r: 'IN', zone: 'breakers', id: 'cb_pfda', id2: 'cb_gtc1b', ok: (S) => S.cb.pfda && S.cb.gtc1b, go: (S) => { S.cb.pfda = S.cb.gtc1b = 1; } },
     { t: 'Press DISPLAY BACKUP again', c: 'Display backup', r: 'OFF', zone: 'panel', id: 'bt_backup', ok: (S) => !S.bk, go: (S) => (S.bk = 0) },
   ] },
-  { key: 'alternator', name: 'Alternator 2 fails', at: 'cruise', blurb: 'See the power network reroute itself.', pre: (S, U) => { S.flags.alt2fail = 1; U.D.mfd.page = 'elec'; }, steps: [
+  { key: 'alternator', name: 'Alternator 2 fails', at: 'cruise', blurb: 'See the power network reroute itself.', pre: (S, U) => { S.flags.alt2fail = 1; U.D.mfd.page = 'elec'; U.D.mfd.full = 1; }, steps: [
     { t: 'Read the caution and find ALT 2', c: 'ALT 2', r: 'IDENTIFY', zone: 'mfd', ok: (S, U) => U.dwell > 4, why: 'Zero amps from ALT 2. Its buses now draw from ALT 1 through the other side, at a slightly lower voltage.' },
     { t: 'Switch ALT 2 off', c: 'ALT 2', r: 'OFF', zone: 'switches', id: 'sw_alt2', ok: (S) => !S.sw.alt2, go: (S) => (S.sw.alt2 = 0) },
     { t: 'Switch it back on', c: 'ALT 2', r: 'RESET', zone: 'switches', id: 'sw_alt2', ok: (S) => !!S.sw.alt2, go: (S) => (S.sw.alt2 = 1), done: (S) => (S.flags.alt2fail = 0), why: 'One reset attempt. Here it comes back.' },
@@ -81,20 +81,20 @@ export const GUIDES = [
   ] },
   { key: 'land', name: 'Land', at: 'final', blurb: 'On final at 4.6 miles with flaps 50.', steps: [
     { t: 'Flaps to 100 percent', c: 'Flaps', r: '100 %', zone: 'climate', id: 'lv_flaps', ok: (S) => S.lv.flaps === 100, go: (S) => (S.lv.flaps = 100), why: 'Allowed at or below 110 knots.' },
-    { t: 'Power for 80 to 85 knots', c: 'Airspeed', r: '80 TO 85', zone: 'levers', id: 'lv_power', ok: (S) => near(S.ac.ias, 77, 88), go: (S) => { S.auto = { spd: 83 }; }, why: 'Speed with the stick and trim, path with power.' },
-    { t: 'Keep the magenta diamond centred', c: 'Glidepath', r: 'TRACK', zone: 'fly', id: 'st_l', ok: (S) => S.ac.agl < 220 && !S.ac.ground || S.ac.ground, go: (S) => { S.auto = { spd: 83, fly: 1 }; }, why: 'Diamond low means you are high: reduce power a little.', thumb: 'Steer with the thumb stick. Diamond low means you are high: reduce power a little.' },
+    { t: 'Power for 80 to 85 knots', c: 'Airspeed', r: '80 TO 85', zone: 'levers', id: 'lv_power', ok: (S) => near(S.ac.ias, 77, 88), go: (S) => { S.auto = { spd: 83 }; }, why: 'Speed with the yoke and trim, path with power.' },
+    { t: 'Keep the magenta diamond centered', c: 'Glidepath', r: 'TRACK', zone: 'fly', id: 'st_l', ok: (S) => S.ac.agl < 220 && !S.ac.ground || S.ac.ground, go: (S) => { S.auto = { spd: 83, fly: 1 }; }, why: 'Diamond low means you are high: reduce power a little.', thumb: 'Steer with the thumb stick. Diamond low means you are high: reduce power a little.' },
     { t: 'Idle, then ease the nose up', c: 'Flare', r: 'IDLE', zone: 'fly', id: 'st_l', ok: (S) => S.ac.ground, go: (S) => { S.auto = { spd: 82, fly: 1, flare: 1 }; }, why: 'Main wheels first, power off.' },
     { t: 'Brake to a stop', c: 'Brakes', r: 'APPLY', zone: 'pedals', id: 'pd_l1', id2: 'pd_l2', ok: (S) => S.ac.ground && S.ac.V < 2, go: (S) => { S.lv.power = 0; S.auto = { brake: 1 }; }, why: 'Press the top of the pedals, or hold B.' },
   ] },
   { key: 'autoland', name: 'Emergency autoland', at: 'cruise', blurb: 'What a passenger does if the pilot cannot fly.', pre: (S) => { S.sw.pump = 1; }, steps: [
     { t: 'Hold the red overhead button', c: 'Autoland button', r: 'HOLD 1 SECOND', zone: 'overhead', id: 'bt_autoland', ok: (S) => !!S.al, go: (S, U) => U.autoland(), why: 'Anyone in the cabin can do this. It can also start by itself if the pilot stops responding.' },
-    { t: 'It levels off and waits ten seconds', c: 'Level mode', r: 'WAIT', zone: 'panel', ok: (S) => S.al && S.al.stage >= 1, go: (S) => (S.rate = 4), why: 'Time to change your mind. The red button on either side stick cancels.' },
+    { t: 'It levels off and waits ten seconds', c: 'Level mode', r: 'WAIT', zone: 'panel', ok: (S) => S.al && S.al.stage >= 1, go: (S) => (S.rate = 4), why: 'Time to change your mind. The red button on either side yoke cancels.' },
     { t: 'It picks a runway and turns', c: 'Runway chosen', r: 'WATCH', zone: 'panel', ok: (S) => S.al && S.al.stage >= 2, go: (S) => (S.rate = 8), pre: (S) => (S.rate = 4), why: 'Nearest runway at least 4,500 by 75 feet, wind considered. Transponder 7700, radio calls sent.' },
     { t: 'Flaps 50, then 95 knots on final', c: 'Approach', r: 'WATCH', zone: 'fly', ok: (S) => S.al && S.al.stage >= 3, go: (S) => (S.rate = 8), pre: (S) => (S.rate = 4), why: 'Watch the power lever and flaps move on their own.' },
     { t: 'It lands, brakes and stops the engine', c: 'Stopped', r: 'WATCH', zone: 'fly', ok: (S) => S.al && S.al.stage >= 6, go: (S) => (S.rate = 4), pre: (S) => (S.rate = 1), why: 'Mixture goes to cutoff and the propeller stops, so it is safe to get out.' },
   ] },
   { key: 'parachute', name: 'Parachute', at: 'cruise', blurb: 'Cover, handle, and the ride down.', pre: (S, U) => { U.disc(); S.lv.power = 0.25; }, steps: [
-    { t: 'Pull the cover off', c: 'Cover', r: 'REMOVE', zone: 'parachute', id: 'cv_caps', ok: (S) => !!S.caps.cover, go: (S) => (S.caps.cover = 1), why: 'It sits above the pilot\'s right shoulder.' },
+    { t: 'Pull the cover off', c: 'Cover', r: 'REMOVE', zone: 'parachute', id: 'cv_caps', ok: (S) => !!S.caps.cover, go: (S) => (S.caps.cover = 1), why: 'It is in the ceiling behind the front seats, over the pilot\'s right shoulder.' },
     { t: 'Pull the red handle down', c: 'Handle', r: 'PULL DOWN HARD', zone: 'parachute', id: 'hd_caps', ok: (S) => !!S.chute, go: (S, U) => U.chute(), why: 'Both hands, straight down, 45 pounds of pull or more. Demonstrated up to 140 knots.' },
     { t: 'Mixture to cutoff', c: 'Mixture', r: 'CUTOFF', zone: 'levers', id: 'lv_mixture', ok: (S) => S.lv.mixture < 0.05, go: (S) => (S.lv.mixture = 0) },
     { t: 'Fuel off: lift the cover, turn to OFF', c: 'Fuel selector', r: 'OFF', zone: 'fuel', id: 'kn_fuel', id2: 'ln_fuel', ok: (S) => S.fuel.sel === 'OFF', go: (S) => { S.fuel.lid = 1; S.fuel.sel = 'OFF'; } },
@@ -104,7 +104,8 @@ export const GUIDES = [
     { t: 'Turn up a rear reading light', c: 'Reading light', r: 'ON', zone: 'rearlights', id: 'kn_task_rl', id2: 'kn_task_rr', ok: (S) => S.kn.taskRL > 0.3 || S.kn.taskRR > 0.3, go: (S) => (S.kn.taskRL = S.kn.taskRR = 0.9), why: 'Each seat has its own dimmer. Switch the time to night to see it best.' },
     { t: 'Fold the right backrest', c: '40 % backrest', r: 'FOLD', zone: 'rear', id: 'bk_rear_r', ok: (S) => !!S.foldR, go: (S) => (S.foldR = 1), why: 'The bench splits 60/40, so long bags and a passenger fit together.' },
     { t: 'Put it back up', c: '40 % backrest', r: 'UP', zone: 'rear', id: 'bk_rear_r', ok: (S) => !S.foldR, go: (S) => (S.foldR = 0) },
-    { t: 'Look at the ports on the console', c: 'USB-C and headset', r: 'VIEW', zone: 'rearports', ok: (S, U) => U.dwell > 3, why: 'Two USB-C ports, two headset jacks, air outlets and cup holders behind the armrest.' },
+    { t: 'Look at the ports on the console', c: 'USB-C and headset', r: 'VIEW', zone: 'rearports', ok: (S, U) => U.dwell > 3, why: 'Two USB-C ports, two headset jacks and two cup holders behind the armrest. Each side wall has its own set, with an air vent.' },
+    { t: 'Aim the air vent', c: 'Air vent', r: 'AIM', zone: 'rearleft', id: 'vt_rl', init: (S, M) => (M.v = S.kn.ventRL), ok: (S, U, M) => S.kn.ventRL !== M.v || Math.abs(U.D.vent?.rl[0] || 0) + Math.abs(U.D.vent?.rl[1] || 0) > 0.12, go: (S) => (S.kn.ventRL ^= 1), why: 'Drag to aim it, tap to open or close it.' },
   ] },
 ];
 export const guide = (k) => GUIDES.find((g) => g.key === k);

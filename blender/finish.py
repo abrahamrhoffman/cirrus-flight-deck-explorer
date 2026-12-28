@@ -6,14 +6,16 @@ import cv2
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); OUT = os.path.join(ROOT, 'renders')
 STILLS = [  # file, caption, alt text, where "Stand here" goes, time of day, interior
     ('pilot', 'From the left seat, cruising at 5,500 feet', 'The whole flight deck from the left seat with green countryside ahead', 'left', 'day'),
-    ('panel', 'Both displays at dusk. The right one draws the power network', 'Primary and multifunction displays at dusk', 'panel', 'dusk'),
-    ('controllers', 'Touch controllers and the autopilot below them', 'Two touch controllers above the autopilot panel', 'touch', 'dusk'),
-    ('levers', 'Power, mixture and the covered fuel selector', 'Leather power lever, red mixture knob and a walnut fuel selector cover', 'levers', 'day'),
-    ('stick', 'Side stick, engine knob and power switches', 'Leather side stick in front of a brass air vent and the switch row', 'stick', 'day'),
-    ('back', 'The view from the back', 'Looking forward between the front seats', 'backleft', 'day'),
-    ('bench', 'The back seats, split 60/40', 'Three-place rear bench in brown leather with belts', 'rear', 'day'),
-    ('overhead', 'Emergency autoland and the task lights', 'Red emergency autoland button on the overhead console', 'overhead', 'day'),
-    ('grey', 'From the right seat: grey cabin, obsidian leather', 'The flight deck from the right seat with grey trim, dark wood and black leather', 'right', 'day', ['grey', 'obsidian']),
+    ('door', 'From the left door: side yoke, displays, console and right seat', 'Looking across the cabin from the left door at the side yoke, displays, console and right seat', 'across', 'day'),
+    ('panel', 'Both displays at dusk. The right one draws the power network', 'Primary and multifunction displays at dusk above the two touch controllers', 'panel', 'dusk'),
+    ('controllers', 'Touch controllers in their satin frame, autopilot below', 'Two touch controllers in a silver frame above the autopilot panel', 'touch', 'dusk'),
+    ('levers', 'Power, mixture, climate panel and the covered fuel selector', 'Black and silver power lever and red mixture knob on a black console with silver edges', 'levers', 'day'),
+    ('stick', 'Side yoke, engine knob and power switches', 'Black side yoke with trim switch and red button, in front of the engine knob and air vent', 'stick', 'day'),
+    ('back', 'The view from the back', 'Looking forward between the front seats from the rear bench', 'backleft', 'day'),
+    ('bench', 'The back seats, split 60/40', 'Rear bench in light leather with black quilted bands and three belts', 'rear', 'day'),
+    ('overhead', 'Safe Return autoland button and parachute cover', 'Overhead console with the red autoland button and the parachute handle cover', 'overhead', 'day'),
+    ('tan', 'Tan cabin, Champagne leather throughout', 'The flight deck from the right seat with a tan lower cabin and champagne leather', 'right', 'day', ['tan', 'champagne', 'leather']),
+    ('mocha', 'Tan cabin, Mocha leather with black Alcantara', 'Rear bench in brown leather with black quilted bands', 'rear', 'day', ['tan', 'mocha', 'alcantara']),
     ('night', 'On final approach after dark', 'The flight deck lit by its displays and accent lights, runway lights ahead', 'left', 'night'),
 ]
 

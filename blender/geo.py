@@ -210,7 +210,7 @@ def inset(o, d):
     n = np.stack([-e[:, 1], e[:, 0]], 1) / ln
     m = n + np.roll(n, 1, 0); q = np.einsum('ij,ij->i', m, n)[:, None]
     q[np.abs(q) < .35] = .35
-    return o + m / q * d
+    return o + m / q * (d if np.isscalar(d) or np.ndim(d) == 0 else np.asarray(d)[:, None])
 
 
 def plate(outline, depth, bevel=0.0, segs=3, back=False, dish=0.0):
@@ -398,6 +398,15 @@ def refine(m, L=.035, it=6):
     uv = np.array([tuple(l[uvl].uv) for q in bm.faces for l in q.loops]); bm.free(); return Mesh(v, F, uv)
 
 
+def cut(m, test):
+    """Drops the faces whose middle passes the test."""
+    f, uv, mi, k = [], [], [], 0
+    for q, i in zip(m.f, m.mi):
+        if not test(m.v[list(q)].mean(0)): f.append(q); uv.append(m.uv[k:k + len(q)]); mi.append(i)
+        k += len(q)
+    return Mesh(m.v, f, np.vstack(uv), mi)
+
+
 def closed_ends(P, flip=False):
     """Loft of closed rings with both ends capped."""
     return grid(P, cu=True, flip=flip) + ngon(P[0], flip=not flip) + ngon(P[-1], flip=flip)
@@ -412,12 +421,90 @@ def pchip(xs, ys):
     o = np.argsort(xs); return PchipInterpolator(np.asarray(xs, float)[o], np.asarray(ys, float)[o], extrapolate=True)
 
 
+# ---------------------------------------------------------------- padded panels
+def edge_dist(P, loops):
+    """Distance from 2D points to the nearest segment of any closed outline."""
+    P = np.asarray(P, float); out = np.full(len(P), 9e9)
+    for lp in loops:
+        a = np.asarray(lp, float); d = np.roll(a, -1, 0) - a; L = np.maximum((d ** 2).sum(1), 1e-18)
+        for i in range(0, len(P), 2000):
+            q = P[i:i + 2000, None] - a[None]; t = np.clip((q * d[None]).sum(2) / L, 0, 1); out[i:i + 2000] = np.minimum(out[i:i + 2000], np.sqrt(((q - t[..., None] * d[None]) ** 2).sum(2)).min(1))
+    return out
+
+
+def pillow(outer, fn, r=.006, step=.03, holes=(), skirt=.006, rings=3, hr=None, lines=(), uv=None):
+    """A soft panel with rolled edges. fn(a, b, drop) puts a 2D point in space, drop metres below the full height. r = 0 leaves the outer edge open."""
+    outer = np.asarray(outer, float); holes = [np.asarray(h, float) for h in holes]; hr = r if hr is None else hr
+    th = np.linspace(0, PI / 2, rings + 1); ln = [np.asarray(q, float) for q in lines]
+    for t in th[1:]:
+        if r > 0: ln.append(np.vstack([(q := inset(outer, r * (1 - math.cos(t)))), q[:1]]))
+        for h in holes: ln.append(np.vstack([(q := inset(h, -hr * (1 - math.cos(t)))), q[:1]]))
+    V, T = cdt(outer, holes, step, ln, .5)
+    drop = np.zeros(len(V))
+    if r > 0: d = np.minimum(edge_dist(V, [outer]), r); drop = r - np.sqrt(np.maximum(r * r - (r - d) ** 2, 0))
+    if holes: d = np.minimum(edge_dist(V, holes), hr); drop = np.maximum(drop, hr - np.sqrt(np.maximum(hr * hr - (hr - d) ** 2, 0)))
+    U = V if uv is None else uv(V); m = Mesh(fn(V[:, 0], V[:, 1], drop), T, U[T].reshape(-1, 2))
+    for lp, k, fl in ([(outer, r, True)] if r > 0 else []) + [(h, hr, False) for h in holes]:
+        if skirt: m = m + grid(np.array([fn(lp[:, 0], lp[:, 1], np.full(len(lp), k)), fn(lp[:, 0], lp[:, 1], np.full(len(lp), k + skirt))]), cu=True, flip=fl)
+    return m
+
+
+def weld(m, tol=1e-5):
+    """Merges equal points so smooth shading runs across the joins."""
+    k = np.round(m.v / tol).astype(np.int64); _, first, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); F, U, k0 = [], [], 0
+    uv = m.uv; MI = []
+    for f, mi in zip(m.f, m.mi):
+        g = [int(inv[i]) for i in f]; u = uv[k0:k0 + len(f)]; k0 += len(f); keep = [i for i in range(len(g)) if g[i] != g[i - 1]]
+        if len(set(g[i] for i in keep)) < 3: continue
+        F.append(tuple(g[i] for i in keep)); U.append(u[keep]); MI.append(mi)
+    return Mesh(m.v[first], F, np.vstack(U), MI)
+
+
+class Skin:
+    """A smooth surface through measured points, seen from one eye point (thin-plate spline on inverse depth, so planes stay planes)."""
+
+    def __init__(self, eye, aim, pts, smooth=0.0):
+        from scipy.interpolate import RBFInterpolator
+        self.e = np.array(eye, float); f = np.array(aim, float) - self.e; f /= np.linalg.norm(f); r = np.cross(f, (0, 0, 1)); r /= np.linalg.norm(r); self.R = np.array([r, np.cross(r, f), f])
+        q = self.uvd(pts); self.f = RBFInterpolator(q[:, :2], 1 / q[:, 2], smoothing=smooth, kernel='thin_plate_spline', degree=1)
+
+    def uvd(self, P):
+        q = (np.atleast_2d(np.asarray(P, float)) - self.e) @ self.R.T; return np.column_stack([q[:, 0] / q[:, 2], q[:, 1] / q[:, 2], q[:, 2]])
+
+    def uv(self, P): return self.uvd(P)[:, :2]
+
+    def at(self, a, b, lift=0.0):
+        a, b = np.broadcast_arrays(np.asarray(a, float), np.asarray(b, float)); s = a.shape; q = np.column_stack([a.ravel(), b.ravel()]); d = 1 / self.f(q); d = d - np.broadcast_to(lift, s).ravel()
+        P = np.column_stack([q[:, 0] * d, q[:, 1] * d, d]) @ self.R + self.e; return P.reshape(*s, 3)
+
+    def xz(self, x, z, it=30):
+        """The surface point with the given x and z."""
+        x, z = np.broadcast_arrays(np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(z, float))); y = np.full(x.shape, -.02)
+        for _ in range(it): q = self.uvd(np.column_stack([x, y, z])); P = self.at(q[:, 0], q[:, 1]); g = (P - self.e); t = (z - self.e[2]) / np.where(np.abs(g[:, 2]) < 1e-9, 1e-9, g[:, 2]); y = .5 * y + .5 * (self.e[1] + g[:, 1] * t)
+        return np.column_stack([x, y, z])
+
+
+def sweep(path, side, prof, close=False):
+    """Loft of a profile [(out, up), ...] along a path; side is the outward direction at every point, up is +Z."""
+    P = np.asarray(path, float); S = np.asarray(side, float); pr = np.asarray(prof, float)
+    return np.array([P + S * a + np.array([0, 0, 1.0]) * b for a, b in pr])
+
+
+def bend(a, b, c, n=5):
+    """Quadratic arc from a to c with control b."""
+    t = np.linspace(0, 1, n)[:, None]; a, b, c = (np.asarray(q, float) for q in (a, b, c)); return (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c
+
+
 # ---------------------------------------------------------------- to Blender
 class Scene:
     """Collects parts. Static parts are merged by group; moving parts keep their own pivot and name."""
 
     def __init__(self, mats):
-        self.mats = mats; self.static = {}; self.moving = {}
+        self.mats = mats; self.static = {}; self.moving = {}; self.lids = {}
+
+    def lid(self, owner, n):
+        """The last n legends ride on a moving part."""
+        self.lids.setdefault(owner, []).extend(self.labels.items[-n:])
 
     def add(self, group, mat, mesh, sharp=38):
         self.static.setdefault((group, mat, sharp), []).append(mesh)

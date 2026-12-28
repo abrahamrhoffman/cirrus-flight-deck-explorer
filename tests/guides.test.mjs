@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as F from '../web/src/sim.js';
 import { GUIDES } from '../web/src/procedures.js';
 import { assist, makeU } from '../web/src/assist.js';
-const D0 = () => ({ mfd: { page: 'plan' }, pfd: { win: 'map' } });
+const D0 = () => ({ mfd: { page: 'chart', full: 0 }, pfd: { win: 'check' }, vent: { rl: [0, 0] } });
 for (const g of GUIDES) test(`guide: ${g.name}`, () => {
   const S = F.create(), U = makeU(S, D0()); F.loadPlan(S); F.preset(S, g.at); for (let i = 0; i < 60; i++) F.step(S, 1 / 30); g.pre?.(S, U); const M = {};
   g.steps.forEach((s, i) => {

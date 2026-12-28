@@ -7,7 +7,7 @@ from geo import Mesh, join
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOLD = os.path.join(HERE, 'fonts', 'B612-Bold.ttf')
 CAP = .74                 # cap height / em for this face
-COL = {'w': (236, 229, 212), 'c': (126, 214, 222), 'r': (255, 92, 66), 'a': (255, 188, 84), 'k': (18, 20, 19), 'g': (150, 146, 134), 'b': (190, 236, 250)}
+COL = {'w': (240, 240, 236), 'c': (126, 214, 222), 'r': (255, 92, 66), 'a': (255, 188, 84), 'k': (18, 20, 19), 'g': (150, 146, 134), 'b': (190, 236, 250), 'B': (32, 144, 226), 'G': (150, 153, 156), 'D': (118, 119, 120), 'd': (92, 93, 95)}
 PPM = 10500               # atlas pixels per metre of panel
 
 
@@ -82,12 +82,20 @@ def draw_icon(name, col, px):
         person(.80); arrow(.30, .86, .56, .86); L((.05, .50), (.10, .20), (.25, .13), (.40, .20), (.45, .50), (.25, .45), (.05, .50))
     elif name == 'ws': screen()
     elif name == 'recirc':
-        d.arc([W * .2, H * .15, W * .8, H * .85], 30, 330, fill=255, width=lw); arrow(.72, .60, .78, .36)
+        r = n * .20; cx = W * .40; L((.40, .28), (.72, .28), w=int(lw * 1.6)); d.arc([cx - n * .22, H * .28 - lw * .8, cx + n * .22, H * .72 + lw * .8], 90, 270, fill=255, width=int(lw * 1.6)); L((.40, .72), (.62, .72), w=int(lw * 1.6)); d.polygon([(W * .60, H * .54), (W * .80, H * .72), (W * .60, H * .90)], fill=255)
+    elif name == 'no':
+        d.ellipse([W / 2 - n * .44, H * .06, W / 2 + n * .44, H * .94], outline=255, width=int(n * .12)); q = n * .31; d.line([(W / 2 - q, H / 2 - q), (W / 2 + q, H / 2 + q)], fill=255, width=int(n * .12))
+    elif name == 'plane':
+        half = [(0, -1), (.13, -.62), (.15, -.24), (1, .02), (1, .24), (.15, .16), (.11, .60), (.40, .80), (.40, .96), (0, .88)]; d.polygon([(W / 2 + x * n * .46, H / 2 + y * n * .46) for x, y in half + [(-x, y) for x, y in half[::-1]]], fill=255)
+    elif name == 'fan':
+        for a in (0, 120, 240):
+            c, s = np.cos(np.radians(a)) * n * .24, np.sin(np.radians(a)) * n * .24; d.ellipse([W / 2 + c - n * .18, H / 2 + s - n * .18, W / 2 + c + n * .18, H / 2 + s + n * .18], fill=255)
     elif name == 'snow':
         for a in (0, 60, 120):
             c, s = np.cos(np.radians(a)) * n * .40, np.sin(np.radians(a)) * n * .40; d.line([(W / 2 - c, H / 2 - s), (W / 2 + c, H / 2 + s)], fill=255, width=lw)
     elif name == 'phones':
         d.arc([W * .27, H * .12, W * .73, H * .84], 180, 360, fill=255, width=lw)
         for x in (.27, .73): d.rounded_rectangle([x * W - n * .09, H * .46, x * W + n * .09, H * .84], n * .06, fill=255)
-    elif name == 'tri': d.polygon([(W * .5, H * .2), (W * .72, H * .75), (W * .28, H * .75)], fill=255)
+    elif name in ('tri', 'up'): d.polygon([(W * .5, H * .16), (W * .76, H * .80), (W * .24, H * .80)], fill=255)
+    elif name == 'down': d.polygon([(W * .16, H * .22), (W * .84, H * .22), (W * .5, H * .82)], fill=255)
     im = im.resize((W // k, H // k), Image.LANCZOS); out = Image.new('RGBA', im.size, (*col, 0)); out.putalpha(im); return out

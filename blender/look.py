@@ -36,8 +36,15 @@ def fill(k=1.0):
     """Soft bounce from outside each side window, as bright ground and cloud would give."""
     for s in (-1, 1):
         for y, e in ((-.55, 34), (-1.5, 20)):
-            l = bpy.data.lights.new('fill', 'AREA'); l.shape = 'RECTANGLE'; l.size = 1.1; l.size_y = .7; l.energy = e * k; l.color = (.93, .96, 1); o = bpy.data.objects.new('fill', l)
+            l = bpy.data.lights.new('fill', 'AREA'); l.shape = 'RECTANGLE'; l.size = 1.1; l.size_y = .7; l.energy = e * k; l.color = (1, .985, .965); o = bpy.data.objects.new('fill', l)
             o.location = (s * 1.25, y, 1.05); o.rotation_euler = (Vector((0, y, .5)) - Vector(o.location)).to_track_quat('-Z', 'Y').to_euler(); o.visible_camera = False; o.visible_glossy = False; bpy.context.scene.collection.objects.link(o)
+
+
+def softbox(k=1.0):
+    """Two wide panels under the headliner, one lighting forward and one aft, for the long soft highlights on satin metal."""
+    for y, to in ((-1.12, (0, -.10, .55)), (-1.02, (0, -1.95, .50))):
+        l = bpy.data.lights.new('fill', 'AREA'); l.shape = 'RECTANGLE'; l.size = .92; l.size_y = .30; l.energy = 7 * k; l.color = (1, .985, .96); o = bpy.data.objects.new('fill', l)
+        o.location = (0, y, 1.155); o.rotation_euler = (Vector(to) - Vector(o.location)).to_track_quat('-Z', 'Y').to_euler(); o.visible_camera = False; bpy.context.scene.collection.objects.link(o)
 
 
 def cycles(w, h, spp, bounces=8, denoise=True, exposure=0.0, look='AgX - Medium High Contrast'):

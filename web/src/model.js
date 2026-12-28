@@ -3,7 +3,7 @@
 import { BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture, LinearMipmapLinearFilter, Vector4 } from 'three';
 
 /* Shared uniforms: strength and colour of each baked light group, and how strongly surroundings reflect. */
-export const LIGHT = { uDay: { value: new Color(1, 1, 1) }, uTask: { value: new Color(0, 0, 0) }, uWho: { value: new Vector4(0, 0, 0, 0) }, uAccent: { value: new Color(0, 0, 0) }, uGlow: { value: new Color(0, 0, 0) }, uEnv: { value: 1 }, uOut: { value: new Color(1, 1, 1) } };
+export const LIGHT = { uDay: { value: new Color(1, 1, 1) }, uTask: { value: new Color(0, 0, 0) }, uWho: { value: new Vector4(0, 0, 0, 0) }, uAccent: { value: new Color(0, 0, 0) }, uGlow: { value: new Color(0, 0, 0) }, uEnv: { value: 1 }, uOut: { value: new Color(1, 1, 1) }, uFill: { value: new Color(0, 0, 0) } };
 
 export async function gunzip(bytes) {
   if (typeof DecompressionStream === 'undefined') throw new Error('This browser is too old to unpack the model. Update it and try again.');
@@ -30,13 +30,17 @@ export function decode(raw) {
 export function bakeLight(m, outside) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, LIGHT); if (outside) s.uniforms.uDay = LIGHT.uOut;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aDay; attribute vec4 aLamp; varying vec3 vDay; varying vec3 vLamp; uniform vec4 uWho;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      vDay = aDay.rgb * aDay.rgb * 2.0; vLamp = aLamp.rgb * aLamp.rgb; vec3 wp = ( modelMatrix * vec4( position, 1. ) ).xyz; float sx = smoothstep( -.10, .10, wp.x ), sz = smoothstep( .84, 1.16, wp.z );
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aDay; attribute vec4 aLamp; varying vec3 vDay; varying vec3 vLamp; varying vec3 vAt; uniform vec4 uWho;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vDay = aDay.rgb * aDay.rgb * 2.0; vDay = mix( vec3( dot( vDay, vec3( .30, .59, .11 ) ) ), vDay, .14 ); /* the eye adapts to blue skylight */ vLamp = aLamp.rgb * aLamp.rgb; vec3 wp = ( modelMatrix * vec4( position, 1. ) ).xyz; vAt = wp; float sx = smoothstep( -.10, .10, wp.x ), sz = smoothstep( .84, 1.16, wp.z );
       vLamp.r *= mix( mix( uWho.x, uWho.y, sx ), mix( uWho.z, uWho.w, sx ), sz );   // four task lights share one baked channel`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDay; varying vec3 vLamp; uniform vec3 uDay; uniform vec3 uTask; uniform vec3 uAccent; uniform vec3 uGlow; uniform float uEnv;')
-      .replace('#include <lights_fragment_maps>', `vec3 baked = ( vDay + .011 ) * uDay + vLamp.r * uTask + vLamp.g * uAccent + vLamp.b * uGlow; irradiance += baked * PI;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vDay; varying vec3 vLamp; varying vec3 vAt; uniform vec3 uFill; uniform vec3 uDay; uniform vec3 uTask; uniform vec3 uAccent; uniform vec3 uGlow; uniform float uEnv;')
+      .replace('#include <lights_fragment_maps>', `vec3 baked = ( vDay + .062 ) * uDay + vLamp.r * uTask + vLamp.g * uAccent + vLamp.b * uGlow; ${outside ? '' : `
+      // soft fill from behind the seats, as bright headliner and rear windows give: lifts faces turned towards the cabin, less in corners
+      vec3 wn = inverseTransformDirection( geometryNormal, viewMatrix ); float near = clamp( .46 + 4. * dot( vDay, vec3( .333 ) ), 0., 1. ), turn = .5 + .5 * dot( wn, vec3( 0., .447, .894 ) ); baked += uFill * turn * turn * near;`} irradiance += baked * PI;
       float metal = metalnessFactor; // metals live off reflections; leather and plastic only get a sheen
-      radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) * uEnv * mix( clamp( dot( vDay, vec3( 3. ) ) + .08, 0., 1. ) * .8, .30 + 1.1 * clamp( dot( vDay, vec3( 3.4 ) ), 0., 1. ), metal ) + baked * mix( .12 + .40 * material.roughness, .8, metal );`);
+      vec3 around = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ); around *= mix( 1., .42 + 1.9 * dot( around, vec3( .333 ) ), metal );
+      radiance += around * uEnv * mix( clamp( dot( vDay, vec3( 3. ) ) + .06, 0., 1. ) * .55, .24 + 1.0 * clamp( dot( vDay, vec3( 3. ) ), 0., 1. ), metal ) + baked * mix( .12 + .40 * material.roughness, .8, metal );${outside ? '' : `
+      vec3 toLamp = normalize( vec3( 0., 1.30, .80 ) - vAt ), glint = reflect( normalize( vAt - cameraPosition ), wn ); radiance += uFill * near * 7. * pow( max( dot( glint, toLamp ), 0. ), mix( 90., 3., material.roughness ) );`}`);
   };
   m.customProgramCacheKey = () => (outside ? 'baked-out' : 'baked');
   return m;

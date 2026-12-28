@@ -42,7 +42,7 @@ export function terrain(x, y) {
     const dx = x - a.x, dy = y - a.y, s = Math.sin(a.hdg * D), c = Math.cos(a.hdg * D);
     const along = Math.max(0, Math.abs(dx * s + dy * c) - a.lenM / 2 - 200), across = Math.max(0, Math.abs(dx * c - dy * s) - 260);
     if (along > 16000 || across > 16000) continue;
-    h = Math.min(h, a.elevM + along * 0.021 + across * 0.16); h = Math.max(h, a.elevM - along * 0.12 - across * 0.12);
+    h = Math.min(h, a.elevM + along * 0.021 + Math.max(0, along - 9000) ** 2 * 3e-5 + across * 0.16); h = Math.max(h, a.elevM - along * 0.12 - across * 0.12);
   }
   return h;
 }
